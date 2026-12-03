@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block title %}Đặt hàng · Shop_Camera{% endblock %}
+
+{% block content %}
+{% for warn in cart.mount_warnings %}
+<div class="alert alert-warning mb-4">
+    <i class="bi bi-exclamation-triangle-fill me-2"></i><strong>{{ warn }}</strong>
+</div>
+{% endfor %}
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm p-4">
+            <h4 class="fw-bold mb-3 pb-2 border-bottom">Thông tin nhận máy & Thanh toán</h4>
+            <form method="POST" novalidate>
+                {{ form.hidden_tag() }}
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">{{ form.customer_name.label.text }}</label>
+                    {{ form.customer_name(class="form-control is-invalid" if form.customer_name.errors else "form-control", placeholder="Nguyễn Văn An") }}
+                    {% for err in form.customer_name.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+                </div>
+
+                <div class="row g-3 mb-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">{{ form.phone.label.text }}</label>
+                        {{ form.phone(class="form-control is-invalid" if form.phone.errors else "form-control", placeholder="0912345678") }}
+                        {% for err in form.phone.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-bold">{{ form.email.label.text }}</label>
+                        {{ form.email(class="form-control is-invalid" if form.email.errors else "form-control", placeholder="email@example.com") }}
+                        {% for err in form.email.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">{{ form.delivery_method.label.text }}</label>
+                    <div class="p-3 bg-light rounded border">
+                        {% for sub in form.delivery_method %}
+                        <div class="form-check mb-1">
+                            {{ sub(class="form-check-input") }}
+                            <label class="form-check-label fw-semibold" for="{{ sub.id }}">{{ sub.label.text }}</label>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">{{ form.shipping_address.label.text }}</label>
+                    {{ form.shipping_address(class="form-control is-invalid" if form.shipping_address.errors else "form-control", placeholder="Địa chỉ nhận hàng hoặc lịch hẹn qua shop test máy") }}
+                    {% for err in form.shipping_address.errors %}<div class="invalid-feedback">{{ err }}</div>{% endfor %}
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label fw-bold">{{ form.payment_method.label.text }}</label>
+                    <div class="p-3 bg-light rounded border">
+                        {% for sub in form.payment_method %}
+                        <div class="form-check mb-1">
+                            {{ sub(class="form-check-input") }}
+                            <label class="form-check-label fw-semibold" for="{{ sub.id }}">{{ sub.label.text }}</label>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label fw-bold">{{ form.note.label.text }}</label>
+                    {{ form.note(class="form-control", rows="2", placeholder="Yêu cầu kiểm tra số shot, test cảm biến...") }}
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-lg w-100 fw-bold">Xác nhận đặt hàng</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm p-4 sticky-top" style="top: 80px;">
+            <h5 class="fw-bold mb-3 pb-2 border-bottom">Tóm tắt đơn hàng</h5>
+            {% for item in cart['items'] %}
+            <div class="d-flex justify-content-between py-2 border-bottom">
+                <div>
+                    <div class="fw-semibold">{{ item.product.name }}</div>
+                    <small class="text-muted">SL: {{ item.quantity }} · BH: {{ item.product.warranty_months }} tháng</small>
+                </div>
+                <span class="fw-bold text-nowrap">{{ item.line_total | vnd }}</span>
+            </div>
+            {% endfor %}
+            <div class="d-flex justify-content-between pt-3">
+                <span>Tạm tính:</span>
+                <strong>{{ cart.subtotal | vnd }}</strong>
+            </div>
+            <div class="d-flex justify-content-between py-2">
+                <span>Phí ship bảo hiểm (Free ≥ 5tr):</span>
+                <strong>{% if cart.shipping_fee == 0 %}Miễn phí{% else %}{{ cart.shipping_fee | vnd }}{% endif %}</strong>
+            </div>
+            {% if cart.deposit_amount > 0 %}
+            <div class="alert alert-info py-2 small my-2">
+                Đơn giá trị cao: dự kiến cọc giữ máy <strong>{{ cart.deposit_amount | vnd }}</strong> (10%).
+            </div>
+            {% endif %}
+            <div class="d-flex justify-content-between pt-3 border-top">
+                <span class="fs-5 fw-bold">Tổng thanh toán:</span>
+                <span class="fs-4 fw-bold text-danger">{{ cart.grand_total | vnd }}</span>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

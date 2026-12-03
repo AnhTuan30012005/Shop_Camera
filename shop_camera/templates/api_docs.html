@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}REST API Docs (Swagger UI) · Shop_Camera{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css">
+{% endblock %}
+
+{% block content %}
+<div class="card border-0 shadow-sm p-3">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h4 class="fw-bold mb-0"><i class="bi bi-braces text-primary me-2"></i>Shop_Camera REST API v1</h4>
+        <a href="{{ url_for('api.openapi_spec') }}" target="_blank" class="btn btn-sm btn-outline-secondary">openapi.json</a>
+    </div>
+    <div id="swagger-ui"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+<script>
+window.onload = function() {
+    SwaggerUIBundle({
+        url: "{{ url_for('api.openapi_spec') }}",
+        dom_id: '#swagger-ui',
+        presets: [SwaggerUIBundle.presets.apis]
+    });
+};
+</script>
+{% endblock %}

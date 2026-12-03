@@ -1,0 +1,418 @@
+"""Kiểm thử toàn diện Flask Routes (Storefront & Admin) và REST API v1."""
+
+import pytest
+
+from shop_camera import create_app
+from shop_camera.config import TestingConfig
+from shop_camera.routes import admin as admin_routes
+from shop_camera.routes import api as api_routes
+from shop_camera.routes import shop as shop_routes
+from shop_camera.services.admin import AdminBusinessError
+from shop_camera.services.orders import OrderError
+
+SAMPLE_PRODUCT = {
+    "id": 1,
+    "sku": "SN-A7M4-NEW",
+    "name": "Sony Alpha A7 IV Body",
+    "slug": "sony-alpha-a7-iv",
+    "brand_id": 1,
+    "category_id": 1,
+    "brand_name": "Sony",
+    "brand_slug": "sony",
+    "category_name": "Body Máy Ảnh",
+    "category_slug": "body",
+    "product_type": "body",
+    "condition": "new",
+    "condition_percent": 100,
+    "mount_type": "Sony E",
+    "price": 52_900_000,
+    "original_price": 56_900_000,
+    "stock": 3,
+    "warranty_months": 24,
+    "specs": {"sensor": "33MP Full-Frame"},
+    "description": "Body Full-Frame đa dụng",
+    "image_filename": "",
+    "is_active": True,
+}
+
+
+@pytest.fixture
+def client():
+    app = create_app(TestingConfig, skip_db_init=True)
+    return app.test_client()
+
+
+def _patch_catalog(monkeypatch):
+    monkeypatch.setattr(
+        shop_routes,
+        "search_products",
+        lambda **kw: {
+            "items": [SAMPLE_PRODUCT],
+            "total": 1,
+            "page": 1,
+            "per_page": 12,
+            "total_pages": 1,
+            "has_prev": False,
+            "has_next": False,
+        },
+    )
+    monkeypatch.setattr(shop_routes, "list_categories", lambda: [{"id": 1, "name": "Body", "slug": "body"}])
+    monkeypatch.setattr(shop_routes, "list_brands", lambda: [{"id": 1, "name": "Sony", "slug": "sony"}])
+    monkeypatch.setattr(shop_routes, "list_mount_types", lambda: ["Sony E"])
+
+
+def test_storefront_catalog_detail_compare(client, monkeypatch):
+    _patch_catalog(monkeypatch)
+    monkeypatch.setattr(
+        shop_routes,
+        "get_product_detail",
+        lambda pid: {
+            "product": SAMPLE_PRODUCT,
+            "units": [{"id": 1, "serial_number": "SN-101", "shutter_count": 0, "cosmetic_note": "Mới"}],
+            "images": [],
+            "compatible": [],
+        }
+        if pid == 1
+        else None,
+    )
+    monkeypatch.setattr(
+        shop_routes,
+        "get_compare_products",
+        lambda ids: {"products": [SAMPLE_PRODUCT] if 1 in ids else [], "spec_keys": ["sensor"]},
+    )
+
+    res = client.get("/products?mount=Sony+E&condition=new&price_range=over_30m")
+    assert res.status_code == 200
+    assert "Sony Alpha A7 IV Body" in res.get_data(as_text=True)
+
+    res_detail = client.get("/products/1")
+    assert res_detail.status_code == 200
+    assert "33MP Full-Frame" in res_detail.get_data(as_text=True)
+
+    res_404 = client.get("/products/999")
+    assert res_404.status_code == 404
+
+    res_cmp_add = client.post("/compare/toggle/1", follow_redirects=True)
+    assert res_cmp_add.status_code == 200
+    assert "33MP Full-Frame" in res_cmp_add.get_data(as_text=True)
+
+
+def test_cart_checkout_and_warranty_flow(client, monkeypatch):
+    _patch_catalog(monkeypatch)
+    monkeypatch.setattr(
+        shop_routes,
+        "get_product_detail",
+        lambda pid: {"product": SAMPLE_PRODUCT, "units": [], "images": [], "compatible": []},
+    )
+    monkeypatch.setattr(
+        shop_routes,
+        "get_cart_details",
+        lambda raw, **kw: {
+            "items": [
+                {
+                    "product": SAMPLE_PRODUCT,
+                    "quantity": int(raw.get("1", 1)),
+                    "unit_price": 52_900_000,
+                    "line_total": 52_900_000,
+                    "is_max": False,
+                    "adjusted": False,
+                }
+            ]
+            if raw
+            else [],
+            "updated_session_cart": raw,
+            "subtotal": 52_900_000 if raw else 0,
+            "shipping_fee": 0,
+            "deposit_amount": 5_290_000 if raw else 0,
+            "grand_total": 52_900_000 if raw else 0,
+            "total_qty": 1 if raw else 0,
+            "mount_warnings": [],
+        },
+    )
+    monkeypatch.setattr(
+        shop_routes,
+        "create_order",
+        lambda **kw: {"id": 10, "order_code": "CAM-2026-XYZ", "status": "Chờ xác nhận"},
+    )
+    monkeypatch.setattr(
+        shop_routes,
+        "get_order_detail",
+        lambda **kw: {
+            "order": {
+                "id": 10,
+                "order_code": "CAM-2026-XYZ",
+                "customer_name": "Nguyễn An",
+                "phone": "0912345678",
+                "delivery_method": "pickup",
+                "shipping_address": "Tại shop",
+                "shipping_fee": 0,
+                "total_amount": 52_900_000,
+                "status": "Chờ xác nhận",
+            },
+            "items": [
+                {
+                    "product_name_snapshot": "Sony Alpha A7 IV Body",
+                    "serial_snapshot": "SN-101",
+                    "unit_price": 52_900_000,
+                    "quantity": 1,
+                }
+            ],
+            "history": [],
+            "warranties": [],
+            "allowed_next": [],
+        },
+    )
+    monkeypatch.setattr(
+        shop_routes,
+        "lookup_warranties",
+        lambda q: [
+            {
+                "warranty_code": "BH-2026-0001",
+                "product_name": "Sony Alpha A7 IV Body",
+                "serial_number": "SN-101",
+                "customer_name": "Nguyễn An",
+                "customer_phone": "0912345678",
+                "start_date": "2026-12-03",
+                "end_date": "2028-12-03",
+                "order_code": "CAM-2026-XYZ",
+                "effective_status": "active",
+                "remaining_days": 730,
+            }
+        ],
+    )
+
+    res_add = client.post("/cart/add/1", data={"quantity": 1}, follow_redirects=True)
+    assert res_add.status_code == 200
+
+    res_cart = client.get("/cart")
+    assert res_cart.status_code == 200
+    assert "Sony Alpha A7 IV Body" in res_cart.get_data(as_text=True)
+
+    # Tăng/giảm số lượng và GET checkout
+    assert client.post("/cart/update/1/increase", follow_redirects=True).status_code == 200
+    assert client.post("/cart/update/1/decrease", follow_redirects=True).status_code == 200
+    assert client.get("/checkout").status_code == 200
+
+    # Checkout hợp lệ
+    res_co = client.post(
+        "/checkout",
+        data={
+            "customer_name": "Nguyễn An",
+            "phone": "0912345678",
+            "email": "an@example.com",
+            "delivery_method": "pickup",
+            "shipping_address": "77 Nguyễn Huệ, Huế",
+            "payment_method": "deposit_store",
+            "note": "Test máy",
+        },
+        follow_redirects=True,
+    )
+    assert res_co.status_code == 200
+    assert "CAM-2026-XYZ" in res_co.get_data(as_text=True)
+
+    assert client.post("/cart/clear", follow_redirects=True).status_code == 200
+
+    res_w = client.get("/warranty?q=BH-2026-0001")
+    assert res_w.status_code == 200
+    assert "Còn bảo hành" in res_w.get_data(as_text=True)
+
+
+def test_admin_portal_auth_and_flows(client, monkeypatch):
+    _patch_catalog(monkeypatch)
+    res_unauth = client.get("/admin/dashboard")
+    assert res_unauth.status_code == 302
+    assert "/admin/login" in res_unauth.headers["Location"]
+
+    monkeypatch.setattr(
+        admin_routes,
+        "verify_admin_credentials",
+        lambda u, p: {"id": 1, "username": "admin", "full_name": "Admin", "role": "admin"}
+        if u == "admin" and p == "pass"
+        else None,
+    )
+    monkeypatch.setattr(
+        admin_routes,
+        "get_dashboard_metrics",
+        lambda: {
+            "stats": {"total_products": 10, "pending_orders": 2, "monthly_revenue": 52_900_000, "low_stock_count": 3},
+            "low_stock_products": [],
+            "recent_orders": [],
+            "daily_labels": ["01/12", "02/12"],
+            "daily_revenue": [0, 52_900_000],
+        },
+    )
+    monkeypatch.setattr(
+        admin_routes,
+        "search_products",
+        lambda **kw: {"items": [SAMPLE_PRODUCT], "total": 1, "page": 1, "total_pages": 1},
+    )
+    monkeypatch.setattr(admin_routes, "list_brands", lambda: [{"id": 1, "name": "Sony", "slug": "sony", "country": "Nhật", "product_count": 1}])
+    monkeypatch.setattr(admin_routes, "list_categories", lambda: [{"id": 1, "name": "Body", "slug": "body", "description": "", "product_count": 1}])
+    monkeypatch.setattr(admin_routes, "get_product_detail", lambda pid: {"product": SAMPLE_PRODUCT, "units": []})
+    monkeypatch.setattr(admin_routes, "save_uploaded_image", lambda f: "")
+    monkeypatch.setattr(admin_routes, "create_product", lambda data: 12)
+    monkeypatch.setattr(admin_routes, "create_brand", lambda *a, **kw: 2)
+    monkeypatch.setattr(admin_routes, "create_category", lambda *a, **kw: 2)
+    monkeypatch.setattr(
+        admin_routes,
+        "list_orders",
+        lambda **kw: {
+            "items": [],
+            "status_counts": {},
+            "total_all": 0,
+            "filtered_count": 0,
+            "filtered_value": 0,
+            "page": 1,
+            "total_pages": 1,
+        },
+    )
+    monkeypatch.setattr(
+        admin_routes,
+        "get_order_detail",
+        lambda **kw: {
+            "order": {
+                "id": 10,
+                "order_code": "CAM-10",
+                "customer_name": "An",
+                "phone": "0912345678",
+                "shipping_address": "Huế",
+                "total_amount": 1000000,
+                "status": "Chờ xác nhận",
+            },
+            "items": [],
+            "history": [],
+            "warranties": [],
+            "allowed_next": ["Đã giữ máy", "Đã huỷ"],
+        },
+    )
+    monkeypatch.setattr(admin_routes, "transition_order_status", lambda **kw: {"id": 10, "status": "Đã giữ máy"})
+
+    # Login sai
+    assert "không chính xác" in client.post("/admin/login", data={"username": "admin", "password": "bad"}).get_data(as_text=True)
+
+    # Login đúng
+    res_login = client.post("/admin/login", data={"username": "admin", "password": "pass"}, follow_redirects=True)
+    assert res_login.status_code == 200
+    assert "Tổng quan Cửa hàng Máy ảnh" in res_login.get_data(as_text=True)
+
+    # Các màn hình quản trị
+    assert client.get("/admin/products").status_code == 200
+    assert client.get("/admin/products/new").status_code == 200
+    assert client.get("/admin/products/1/edit").status_code == 200
+    assert client.post(
+        "/admin/products/new",
+        data={
+            "sku": "TST-01",
+            "name": "Sony A7C",
+            "brand_id": 1,
+            "category_id": 1,
+            "product_type": "body",
+            "condition": "new",
+            "condition_percent": 100,
+            "mount_type": "Sony E",
+            "price": 35_000_000,
+            "stock": 2,
+            "warranty_months": 24,
+        },
+        follow_redirects=True,
+    ).status_code == 200
+    assert client.get("/admin/brands").status_code == 200
+    assert client.post("/admin/brands", data={"name": "Nikon", "country": "Nhật"}, follow_redirects=True).status_code == 200
+    assert client.get("/admin/categories").status_code == 200
+    assert client.post("/admin/categories", data={"name": "Đèn Flash"}, follow_redirects=True).status_code == 200
+    assert client.get("/admin/orders").status_code == 200
+    assert client.get("/admin/orders/10").status_code == 200
+    assert client.post("/admin/orders/10", data={"new_status": "Đã giữ máy"}, follow_redirects=True).status_code == 200
+    assert client.post("/admin/logout", follow_redirects=True).status_code == 200
+
+
+def test_rest_api_v1_endpoints(client, monkeypatch):
+    monkeypatch.setattr(api_routes, "check_db_health", lambda: True)
+    monkeypatch.setattr(api_routes, "list_brands", lambda: [{"id": 1, "name": "Sony"}])
+    monkeypatch.setattr(api_routes, "list_categories", lambda: [{"id": 1, "name": "Body"}])
+    monkeypatch.setattr(api_routes, "search_products", lambda **kw: {"items": [SAMPLE_PRODUCT], "total": 1})
+    monkeypatch.setattr(api_routes, "get_product_detail", lambda pid: {"product": SAMPLE_PRODUCT} if pid == 1 else None)
+    monkeypatch.setattr(api_routes, "get_compare_products", lambda ids: {"products": [SAMPLE_PRODUCT], "spec_keys": []})
+    monkeypatch.setattr(api_routes, "create_product", lambda payload: 99)
+    monkeypatch.setattr(api_routes, "update_product", lambda pid, payload: None)
+    monkeypatch.setattr(api_routes, "lookup_warranties", lambda q: [{"warranty_code": "BH-1"}])
+    monkeypatch.setattr(
+        api_routes,
+        "create_order",
+        lambda **kw: {"id": 7, "order_code": "CAM-API-7", "status": "Chờ xác nhận"},
+    )
+    monkeypatch.setattr(
+        api_routes,
+        "get_order_detail",
+        lambda **kw: {"order": {"order_code": "CAM-API-7"}} if kw.get("order_code") == "CAM-API-7" else None,
+    )
+    monkeypatch.setattr(
+        api_routes,
+        "transition_order_status",
+        lambda **kw: {"id": 7, "status": kw["new_status"]},
+    )
+
+    assert client.get("/api/v1/health").get_json()["database"] == "connected"
+    assert client.get("/api/v1/brands").status_code == 200
+    assert client.get("/api/v1/categories").status_code == 200
+    assert client.get("/api/v1/products").get_json()["total"] == 1
+    assert client.get("/api/v1/products/1").status_code == 200
+    assert client.get("/api/v1/products/999").status_code == 404
+    assert client.get("/api/v1/compare?ids=1").status_code == 200
+    assert client.get("/api/v1/orders/CAM-API-7").status_code == 200
+    assert client.get("/api/v1/orders/NOPE").status_code == 404
+    assert client.get("/api/v1/warranties/lookup?q=BH-1").status_code == 200
+    assert client.get("/api/v1/warranties/lookup").status_code == 400
+    assert client.get("/api/v1/openapi.json").status_code == 200
+    assert client.get("/api/docs").status_code == 200
+
+    assert client.post("/api/v1/products", json={"sku": "X"}).status_code == 401
+    res_ok = client.post(
+        "/api/v1/products",
+        headers={"X-API-Key": "test-api-key"},
+        json={
+            "sku": "NEW-1",
+            "name": "Lens Test",
+            "brand_id": 1,
+            "category_id": 2,
+            "product_type": "lens",
+            "condition": "new",
+            "price": 5_000_000,
+            "stock": 2,
+        },
+    )
+    assert res_ok.status_code == 201
+    assert client.put("/api/v1/products/1", headers={"X-API-Key": "test-api-key"}, json={"name": "A"}).status_code == 200
+
+    res_ord = client.post(
+        "/api/v1/orders",
+        json={
+            "customer_name": "Lê API",
+            "phone": "0912345678",
+            "shipping_address": "Huế",
+            "items": [{"product_id": 1, "quantity": 1}],
+        },
+    )
+    assert res_ord.status_code == 201
+
+    res_patch = client.patch(
+        "/api/v1/orders/7/status",
+        headers={"X-API-Key": "test-api-key"},
+        json={"status": "Hoàn tất", "note": "Giao xong"},
+    )
+    assert res_patch.status_code == 200
+    assert res_patch.get_json()["order"]["status"] == "Hoàn tất"
+
+    monkeypatch.setattr(
+        api_routes,
+        "delete_product",
+        lambda pid: (_ for _ in ()).throw(AdminBusinessError("Đang có đơn hàng")),
+    )
+    assert client.delete("/api/v1/products/1", headers={"X-API-Key": "test-api-key"}).status_code == 400
+
+    monkeypatch.setattr(
+        api_routes,
+        "transition_order_status",
+        lambda **kw: (_ for _ in ()).throw(OrderError("Sai chuyển trạng thái")),
+    )
+    assert client.patch("/api/v1/orders/7/status", headers={"X-API-Key": "test-api-key"}, json={"status": "Sai"}).status_code == 400

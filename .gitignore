@@ -1,0 +1,32 @@
+# Environments
+.venv/
+venv/
+env/
+.env
+*.env.local
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+.ruff_cache/
+
+# Database & uploads
+*.db
+*.sqlite3
+shop_camera/static/uploads/*
+!shop_camera/static/uploads/.gitkeep
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

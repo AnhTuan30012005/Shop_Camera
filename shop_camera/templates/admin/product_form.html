@@ -1,0 +1,129 @@
+{% extends "admin_base.html" %}
+
+{% block title %}{% if is_edit %}Sửa {{ product.name }}{% else %}Thêm thiết bị mới{% endif %} · Shop_Camera{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="fw-bold mb-0">{% if is_edit %}Chỉnh sửa thiết bị & Quản lý Serial{% else %}Thêm thiết bị mới{% endif %}</h3>
+    <a href="{{ url_for('admin.products') }}" class="btn btn-outline-secondary btn-sm">← Danh sách thiết bị</a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm p-4">
+            <form method="POST" enctype="multipart/form-data">
+                {{ form.hidden_tag() }}
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">{{ form.sku.label.text }}</label>
+                        {{ form.sku(class="form-control") }}
+                    </div>
+                    <div class="col-md-8">
+                        <label class="form-label fw-bold">{{ form.name.label.text }}</label>
+                        {{ form.name(class="form-control") }}
+                    </div>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">{{ form.brand_id.label.text }}</label>
+                        {{ form.brand_id(class="form-select") }}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">{{ form.category_id.label.text }}</label>
+                        {{ form.category_id(class="form-select") }}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">{{ form.product_type.label.text }}</label>
+                        {{ form.product_type(class="form-select") }}
+                    </div>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">{{ form.condition.label.text }}</label>
+                        {{ form.condition(class="form-select") }}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">{{ form.condition_percent.label.text }}</label>
+                        {{ form.condition_percent(class="form-control") }}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-bold">{{ form.mount_type.label.text }}</label>
+                        {{ form.mount_type(class="form-select") }}
+                    </div>
+                </div>
+                <div class="row g-3 mb-3">
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">{{ form.price.label.text }}</label>
+                        {{ form.price(class="form-control") }}
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">{{ form.original_price.label.text }}</label>
+                        {{ form.original_price(class="form-control") }}
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">{{ form.stock.label.text }}</label>
+                        {{ form.stock(class="form-control") }}
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">{{ form.warranty_months.label.text }}</label>
+                        {{ form.warranty_months(class="form-control") }}
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">{{ form.specs_json.label.text }}</label>
+                    {{ form.specs_json(class="form-control font-monospace", rows="3") }}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">{{ form.description.label.text }}</label>
+                    {{ form.description(class="form-control", rows="3") }}
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">{{ form.image.label.text }}</label>
+                    {{ form.image(class="form-control") }}
+                </div>
+                {% if not is_edit %}
+                <div class="p-3 bg-light rounded border mb-3">
+                    <h6 class="fw-bold">Thông tin Serial / Shot đầu tiên (nếu là máy cũ hoặc máy quản lý Serial)</h6>
+                    <div class="row g-2">
+                        <div class="col-md-4">{{ form.serial_number(class="form-control", placeholder="Số Serial") }}</div>
+                        <div class="col-md-3">{{ form.shutter_count(class="form-control", placeholder="Số shot") }}</div>
+                        <div class="col-md-5">{{ form.cosmetic_note(class="form-control", placeholder="Ghi chú ngoại hình") }}</div>
+                    </div>
+                </div>
+                {% endif %}
+                <button type="submit" class="btn btn-primary px-4 fw-bold">Lưu thông tin thiết bị</button>
+            </form>
+        </div>
+    </div>
+
+    {% if is_edit %}
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm p-3 mb-3">
+            <h6 class="fw-bold mb-3">Thêm số Serial mới (+1 tồn kho)</h6>
+            <form method="POST" action="{{ url_for('admin.add_unit', product_id=product.id) }}">
+                {{ unit_form.hidden_tag() }}
+                <div class="mb-2">{{ unit_form.serial_number(class="form-control form-control-sm", placeholder="VD: SN-A7M4-000109") }}</div>
+                <div class="mb-2">{{ unit_form.shutter_count(class="form-control form-control-sm", placeholder="Số Shot (nếu là Body)") }}</div>
+                <div class="mb-3">{{ unit_form.cosmetic_note(class="form-control form-control-sm", placeholder="Ghi chú ngoại hình") }}</div>
+                <button type="submit" class="btn btn-success btn-sm w-100">+ Thêm Serial</button>
+            </form>
+        </div>
+
+        <div class="card border-0 shadow-sm p-3">
+            <h6 class="fw-bold mb-2">Serial khả dụng ({{ units|length }})</h6>
+            <ul class="list-group list-group-flush small">
+                {% for u in units %}
+                <li class="list-group-item px-0">
+                    <strong>{{ u.serial_number }}</strong>
+                    {% if u.shutter_count is not none %} · {{ "{:,}".format(u.shutter_count) }} shot{% endif %}
+                    <div class="text-muted">{{ u.cosmetic_note }}</div>
+                </li>
+                {% else %}
+                <li class="list-group-item px-0 text-muted">Chưa gán serial cụ thể.</li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

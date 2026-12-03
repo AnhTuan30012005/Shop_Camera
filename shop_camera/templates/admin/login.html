@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}Đăng nhập Quản trị · Shop_Camera{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-5">
+    <div class="col-md-5">
+        <div class="card border-0 shadow-sm p-4">
+            <h4 class="fw-bold text-center mb-3"><i class="bi bi-shield-lock-fill text-primary me-2"></i>Đăng nhập Quản trị viên</h4>
+            <form method="POST">
+                {{ form.hidden_tag() }}
+                <div class="mb-3">
+                    <label class="form-label fw-bold">{{ form.username.label.text }}</label>
+                    {{ form.username(class="form-control", placeholder="admin") }}
+                </div>
+                <div class="mb-4">
+                    <label class="form-label fw-bold">{{ form.password.label.text }}</label>
+                    {{ form.password(class="form-control") }}
+                </div>
+                <button type="submit" class="btn btn-primary w-100 fw-bold">Đăng nhập</button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

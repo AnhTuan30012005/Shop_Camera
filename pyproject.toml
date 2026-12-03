@@ -1,0 +1,81 @@
+[build-system]
+requires = ["setuptools>=69.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shop-camera"
+version = "1.0.0"
+description = "Hệ thống Web thương mại điện tử và REST API quản lý cửa hàng máy ảnh (Body, Lens, Hàng cũ theo Serial, Bảo hành) bằng Flask và PostgreSQL thuần."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+authors = [
+    { name = "AnhTuan30012005" }
+]
+keywords = ["flask", "postgresql", "psycopg", "camera-shop", "rest-api", "ecommerce"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Web Environment",
+    "Framework :: Flask",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
+]
+dependencies = [
+    "Flask>=3.0.0",
+    "Flask-WTF>=1.2.1",
+    "WTForms>=3.1.2",
+    "email-validator>=2.1.0",
+    "psycopg[binary]>=3.2.0",
+    "psycopg-pool>=3.2.0",
+    "python-dotenv>=1.0.1",
+    "Pillow>=10.3.0",
+    "Werkzeug>=3.0.1",
+    "gunicorn>=22.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.2.0",
+    "pytest-cov>=5.0.0",
+    "ruff>=0.4.8",
+    "build>=1.2.1",
+]
+
+[project.scripts]
+shop-camera = "shop_camera.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["shop_camera*"]
+
+[tool.setuptools.package-data]
+shop_camera = [
+    "sql/*.sql",
+    "templates/*.html",
+    "templates/admin/*.html",
+    "static/css/*",
+    "static/uploads/.gitkeep",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = "-v --tb=short"
+
+[tool.coverage.run]
+source = ["shop_camera"]
+omit = ["shop_camera/cli.py"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 60
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+ignore = ["E501"]

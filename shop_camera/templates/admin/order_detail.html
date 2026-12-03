@@ -1,0 +1,90 @@
+{% extends "admin_base.html" %}
+
+{% block title %}Đơn hàng {{ order.order_code }} · Shop_Camera{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h3 class="fw-bold mb-1">Đơn hàng {{ order.order_code }} <span class="badge bg-primary fs-6">{{ order.status }}</span></h3>
+        <small class="text-muted">Khách: {{ order.customer_name }} ({{ order.phone }}) · {{ order.shipping_address }}</small>
+    </div>
+    <a href="{{ url_for('admin.orders') }}" class="btn btn-outline-secondary btn-sm">← Danh sách đơn</a>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm p-3 mb-4">
+            <h6 class="fw-bold mb-3">Thiết bị trong đơn</h6>
+            <table class="table align-middle mb-0">
+                <thead class="table-light">
+                    <tr><th>Sản phẩm</th><th>Serial đã gán</th><th class="text-end">Đơn giá</th><th class="text-center">SL</th><th class="text-end">Thành tiền</th></tr>
+                </thead>
+                <tbody>
+                    {% for item in items %}
+                    <tr>
+                        <td class="fw-semibold">{{ item.product_name_snapshot }}</td>
+                        <td><code>{{ item.serial_snapshot }}</code></td>
+                        <td class="text-end">{{ item.unit_price | vnd }}</td>
+                        <td class="text-center">{{ item.quantity }}</td>
+                        <td class="text-end fw-bold text-danger">{{ (item.unit_price * item.quantity) | vnd }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot class="table-light">
+                    <tr><td colspan="4" class="text-end fw-bold">Tổng thanh toán:</td><td class="text-end fw-bold text-danger fs-5">{{ order.total_amount | vnd }}</td></tr>
+                </tfoot>
+            </table>
+        </div>
+
+        {% if warranties %}
+        <div class="card border-0 shadow-sm p-3">
+            <h6 class="fw-bold text-success mb-2">Phiếu bảo hành đã kích hoạt tự động</h6>
+            {% for w in warranties %}
+            <div class="small border-bottom py-1">
+                <code>{{ w.warranty_code }}</code> · Serial: <code>{{ w.serial_number }}</code> · Hạn tới <strong>{{ w.end_date }}</strong> ({{ w.status }})
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card border-0 shadow-sm p-3 mb-3">
+            <h6 class="fw-bold mb-3">Cập nhật Máy trạng thái</h6>
+            {% if allowed_next %}
+            <form method="POST">
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Chuyển sang trạng thái mới</label>
+                    <select name="new_status" class="form-select" required>
+                        {% for nxt in allowed_next %}
+                        <option value="{{ nxt }}">{{ nxt }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small fw-bold">Ghi chú xử lý</label>
+                    <textarea name="note" class="form-control" rows="2" placeholder="VD: Đã test cảm biến, đóng gói gửi GHTK..."></textarea>
+                </div>
+                <div class="alert alert-info py-2 small">
+                    • Chọn <strong>Hoàn tất</strong> → Tự động kích hoạt phiếu bảo hành điện tử.<br>
+                    • Chọn <strong>Đã huỷ</strong> → Hoàn trả tồn kho & mở khóa Serial.
+                </div>
+                <button type="submit" class="btn btn-primary w-100 fw-bold">Cập nhật trạng thái</button>
+            </form>
+            {% else %}
+            <div class="alert alert-secondary mb-0">Đơn hàng đã ở trạng thái cuối (<strong>{{ order.status }}</strong>), không thể chuyển tiếp.</div>
+            {% endif %}
+        </div>
+
+        <div class="card border-0 shadow-sm p-3">
+            <h6 class="fw-bold mb-2">Lịch sử trạng thái</h6>
+            {% for h in history %}
+            <div class="border-bottom py-2 small">
+                <strong>{{ h.status }}</strong> <span class="text-muted">({{ h.changed_by }})</span>
+                <div class="text-muted">{{ h.note }}</div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

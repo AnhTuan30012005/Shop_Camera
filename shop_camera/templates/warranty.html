@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}Tra cứu Bảo hành Điện tử · Shop_Camera{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card border-0 shadow-sm p-4 mb-4">
+            <h3 class="fw-bold mb-2"><i class="bi bi-patch-check-fill text-primary me-2"></i>Tra cứu Bảo hành Điện tử</h3>
+            <p class="text-muted">Nhập <strong>Số Serial máy / ống kính</strong>, <strong>Mã phiếu bảo hành</strong> (VD: <code>BH-2026-0001</code>) hoặc <strong>Số điện thoại</strong> mua hàng.</p>
+            <form method="GET" action="{{ url_for('shop.warranty_lookup') }}" class="input-group input-group-lg">
+                <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="VD: SN-A7M4-DEMO99 hoặc 0912345678" required>
+                <button type="submit" class="btn btn-primary fw-semibold px-4">Tra cứu</button>
+            </form>
+        </div>
+
+        {% if q %}
+            {% if results %}
+            <div class="card border-0 shadow-sm p-3">
+                <h6 class="fw-bold mb-3">Tìm thấy {{ results|length }} phiếu bảo hành:</h6>
+                {% for w in results %}
+                <div class="border rounded-3 p-3 mb-2">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <span class="fw-bold text-primary">{{ w.warranty_code }} · {{ w.product_name }}</span>
+                        {% if w.effective_status == 'active' %}
+                        <span class="badge bg-success">Còn bảo hành ({{ w.remaining_days }} ngày)</span>
+                        {% elif w.effective_status == 'void' %}
+                        <span class="badge bg-secondary">Đã huỷ</span>
+                        {% else %}
+                        <span class="badge bg-danger">Hết hạn</span>
+                        {% endif %}
+                    </div>
+                    <div class="small text-muted">
+                        Serial: <code>{{ w.serial_number }}</code> · Khách: <strong>{{ w.customer_name }}</strong> ({{ w.customer_phone }})<br>
+                        Hiệu lực: {{ w.start_date }} → <strong>{{ w.end_date }}</strong> · Đơn hàng: <code>{{ w.order_code }}</code>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="alert alert-warning">Không tìm thấy thông tin bảo hành khớp với <strong>{{ q }}</strong>.</div>
+            {% endif %}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

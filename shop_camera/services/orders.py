@@ -1,0 +1,443 @@
+"""Nghiệp vụ đơn hàng: đặt hàng nguyên tử (FOR UPDATE), máy trạng thái, hoàn kho và kích hoạt bảo hành."""
+
+import uuid
+from datetime import date, datetime, timedelta
+from typing import Any
+
+from shop_camera.db import fetch_all, fetch_one, get_conn
+from shop_camera.services.cart import _calc_shipping_and_deposit
+
+
+class OrderError(ValueError):
+    """Lỗi nghiệp vụ khi tạo hoặc chuyển đổi trạng thái đơn hàng."""
+
+
+VALID_TRANSITIONS: dict[str, list[str]] = {
+    "Chờ xác nhận": ["Đã giữ máy", "Đang giao", "Đã huỷ"],
+    "Đã giữ máy": ["Đang giao", "Hoàn tất", "Đã huỷ"],
+    "Đang giao": ["Hoàn tất", "Đã huỷ"],
+    "Hoàn tất": [],
+    "Đã huỷ": [],
+}
+
+
+def _generate_order_code() -> str:
+    """Sinh mã đơn hàng duy nhất theo ngày."""
+    stamp = datetime.now().strftime("%Y%m%d")
+    suffix = uuid.uuid4().hex[:6].upper()
+    return f"CAM-{stamp}-{suffix}"
+
+
+def _generate_warranty_code(order_item_id: int) -> str:
+    """Sinh mã phiếu bảo hành duy nhất."""
+    year = datetime.now().year
+    suffix = uuid.uuid4().hex[:4].upper()
+    return f"BH-{year}-{order_item_id:04d}-{suffix}"
+
+
+def create_order(
+    *,
+    cart_quantities: dict[int, int],
+    customer_name: str,
+    phone: str,
+    email: str = "",
+    delivery_method: str = "ship",
+    shipping_address: str,
+    payment_method: str = "cod",
+    note: str = "",
+) -> dict[str, Any]:
+    """
+    Tạo đơn hàng trong 1 PostgreSQL Transaction:
+    - Khóa dòng sản phẩm bằng FOR UPDATE chống đặt vượt tồn kho đồng thời
+    - Tự động gán product_units (Serial Number) đang 'available' sang 'reserved'
+    - Đóng băng đơn giá tại thời điểm mua vào order_items
+    """
+    if not cart_quantities:
+        raise OrderError("Giỏ hàng trống, không thể tạo đơn hàng.")
+
+    if delivery_method not in ("ship", "pickup"):
+        raise OrderError("Phương thức nhận hàng không hợp lệ.")
+
+    if payment_method not in ("cod", "bank_transfer", "deposit_store"):
+        raise OrderError("Phương thức thanh toán không hợp lệ.")
+
+    order_code = _generate_order_code()
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            subtotal = 0
+            prepared_lines: list[dict[str, Any]] = []
+
+            for pid in sorted(cart_quantities.keys()):
+                qty = int(cart_quantities[pid])
+                if qty <= 0:
+                    raise OrderError("Số lượng đặt mua phải lớn hơn 0.")
+
+                cur.execute(
+                    """
+                    SELECT id, sku, name, price, stock, condition, warranty_months, is_active
+                    FROM products
+                    WHERE id = %s
+                    FOR UPDATE
+                    """,
+                    (pid,),
+                )
+                product = cur.fetchone()
+                if not product or not product["is_active"]:
+                    raise OrderError(f"Sản phẩm #{pid} không tồn tại hoặc đã ngừng kinh doanh.")
+
+                if int(product["stock"]) < qty:
+                    raise OrderError(
+                        f"Sản phẩm '{product['name']}' chỉ còn {product['stock']} trong kho "
+                        f"(yêu cầu {qty})."
+                    )
+
+                # Trừ tồn kho
+                cur.execute(
+                    "UPDATE products SET stock = stock - %s WHERE id = %s",
+                    (qty, pid),
+                )
+
+                # Khóa các serial unit tương ứng nếu có quản lý theo unit
+                cur.execute(
+                    """
+                    SELECT id, serial_number
+                    FROM product_units
+                    WHERE product_id = %s AND status = 'available'
+                    ORDER BY id ASC
+                    LIMIT %s
+                    FOR UPDATE SKIP LOCKED
+                    """,
+                    (pid, qty),
+                )
+                available_units = list(cur.fetchall())
+
+                if available_units:
+                    if len(available_units) < qty and product["condition"] == "used":
+                        raise OrderError(
+                            f"Máy cũ '{product['name']}' không đủ Serial khả dụng trong kho."
+                        )
+
+                    for idx in range(qty):
+                        unit = available_units[idx] if idx < len(available_units) else None
+                        if unit is not None:
+                            cur.execute(
+                                "UPDATE product_units SET status = 'reserved' WHERE id = %s",
+                                (unit["id"],),
+                            )
+                        prepared_lines.append(
+                            {
+                                "product_id": pid,
+                                "unit_id": unit["id"] if unit else None,
+                                "name": product["name"],
+                                "serial": unit["serial_number"] if unit else "",
+                                "unit_price": int(product["price"]),
+                                "quantity": 1,
+                                "warranty_months": int(product["warranty_months"]),
+                            }
+                        )
+                else:
+                    prepared_lines.append(
+                        {
+                            "product_id": pid,
+                            "unit_id": None,
+                            "name": product["name"],
+                            "serial": "",
+                            "unit_price": int(product["price"]),
+                            "quantity": qty,
+                            "warranty_months": int(product["warranty_months"]),
+                        }
+                    )
+
+                subtotal += int(product["price"]) * qty
+
+            shipping_fee, deposit_amount = _calc_shipping_and_deposit(
+                subtotal, delivery_method=delivery_method, payment_method=payment_method
+            )
+            total_amount = subtotal + shipping_fee
+
+            cur.execute(
+                """
+                INSERT INTO orders (
+                    order_code, customer_name, phone, email, delivery_method,
+                    shipping_address, payment_method, subtotal, shipping_fee,
+                    deposit_amount, total_amount, note, status
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'Chờ xác nhận')
+                RETURNING *
+                """,
+                (
+                    order_code,
+                    customer_name.strip(),
+                    phone.strip(),
+                    email.strip(),
+                    delivery_method,
+                    shipping_address.strip(),
+                    payment_method,
+                    subtotal,
+                    shipping_fee,
+                    deposit_amount,
+                    total_amount,
+                    note.strip(),
+                ),
+            )
+            order = cur.fetchone()
+            order_id = order["id"]
+
+            for idx, line in enumerate(prepared_lines, start=1):
+                serial_val = line["serial"] or f"SN-{line['product_id']}-{order_id}-{idx}"
+                cur.execute(
+                    """
+                    INSERT INTO order_items (
+                        order_id, product_id, unit_id, product_name_snapshot,
+                        serial_snapshot, unit_price, quantity, warranty_months
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    """,
+                    (
+                        order_id,
+                        line["product_id"],
+                        line["unit_id"],
+                        line["name"],
+                        serial_val,
+                        line["unit_price"],
+                        line["quantity"],
+                        line["warranty_months"],
+                    ),
+                )
+
+            cur.execute(
+                """
+                INSERT INTO order_status_history (order_id, status, note, changed_by)
+                VALUES (%s, 'Chờ xác nhận', 'Khách hàng tạo đơn hàng mới', 'customer')
+                """,
+                (order_id,),
+            )
+
+            return dict(order)
+
+
+def get_order_detail(order_id: int | None = None, order_code: str | None = None) -> dict[str, Any] | None:
+    """Lấy thông tin đơn hàng kèm danh sách sản phẩm và timeline lịch sử trạng thái."""
+    if order_id is not None:
+        order = fetch_one("SELECT * FROM orders WHERE id = %s", (order_id,))
+    elif order_code:
+        order = fetch_one("SELECT * FROM orders WHERE order_code = %s", (order_code,))
+    else:
+        return None
+
+    if not order:
+        return None
+
+    items = fetch_all(
+        """
+        SELECT oi.*, p.slug AS product_slug, p.image_filename, p.mount_type, p.condition
+        FROM order_items oi
+        LEFT JOIN products p ON p.id = oi.product_id
+        WHERE oi.order_id = %s
+        ORDER BY oi.id ASC
+        """,
+        (order["id"],),
+    )
+
+    history = fetch_all(
+        """
+        SELECT * FROM order_status_history
+        WHERE order_id = %s
+        ORDER BY created_at ASC, id ASC
+        """,
+        (order["id"],),
+    )
+
+    warranties = fetch_all(
+        """
+        SELECT * FROM warranties
+        WHERE order_id = %s
+        ORDER BY id ASC
+        """,
+        (order["id"],),
+    )
+
+    return {
+        "order": order,
+        "items": items,
+        "history": history,
+        "warranties": warranties,
+        "allowed_next": VALID_TRANSITIONS.get(order["status"], []),
+    }
+
+
+def list_orders(
+    *,
+    status_tab: str = "all",
+    q: str = "",
+    page: int = 1,
+    per_page: int = 10,
+) -> dict[str, Any]:
+    """Liệt kê đơn hàng có thống kê theo trạng thái, tìm kiếm và phân trang."""
+    group_rows = fetch_all(
+        "SELECT status, COUNT(*) AS cnt FROM orders GROUP BY status"
+    )
+    status_counts = {r["status"]: int(r["cnt"]) for r in group_rows}
+    total_all = sum(status_counts.values())
+
+    clauses: list[str] = []
+    params: list[Any] = []
+    if status_tab != "all":
+        clauses.append("status = %s")
+        params.append(status_tab)
+
+    if q:
+        clauses.append("(order_code ILIKE %s OR customer_name ILIKE %s OR phone ILIKE %s)")
+        like_q = f"%{q}%"
+        params.extend([like_q, like_q, like_q])
+
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+
+    agg = fetch_one(
+        f"""
+        SELECT COUNT(*) AS cnt, COALESCE(SUM(total_amount), 0) AS total_value
+        FROM orders {where_sql}
+        """,
+        tuple(params),
+    )
+    filtered_count = int(agg["cnt"]) if agg else 0
+    filtered_value = int(agg["total_value"]) if agg else 0
+
+    total_pages = max(1, (filtered_count + per_page - 1) // per_page)
+    safe_page = max(1, min(page, total_pages))
+    offset = (safe_page - 1) * per_page
+
+    items = fetch_all(
+        f"""
+        SELECT * FROM orders
+        {where_sql}
+        ORDER BY created_at DESC, id DESC
+        LIMIT %s OFFSET %s
+        """,
+        tuple(params + [per_page, offset]),
+    )
+
+    return {
+        "items": items,
+        "status_counts": status_counts,
+        "total_all": total_all,
+        "filtered_count": filtered_count,
+        "filtered_value": filtered_value,
+        "page": safe_page,
+        "total_pages": total_pages,
+        "has_prev": safe_page > 1,
+        "has_next": safe_page < total_pages,
+    }
+
+
+def transition_order_status(
+    *,
+    order_id: int,
+    new_status: str,
+    note: str = "",
+    changed_by: str = "admin",
+) -> dict[str, Any]:
+    """
+    Chuyển trạng thái đơn hàng theo State Machine hợp lệ:
+    - Chuyển sang 'Đã huỷ': hoàn trả tồn kho products và mở khóa serial product_units
+    - Chuyển sang 'Hoàn tất': đánh dấu serial là 'sold' và tự động phát hành phiếu bảo hành
+    """
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT * FROM orders WHERE id = %s FOR UPDATE", (order_id,))
+            order = cur.fetchone()
+            if not order:
+                raise OrderError(f"Không tìm thấy đơn hàng #{order_id}.")
+
+            current_status = order["status"]
+            allowed = VALID_TRANSITIONS.get(current_status, [])
+            if new_status not in allowed:
+                raise OrderError(
+                    f"Không thể chuyển từ '{current_status}' sang '{new_status}'."
+                )
+
+            cur.execute(
+                "SELECT * FROM order_items WHERE order_id = %s ORDER BY id ASC",
+                (order_id,),
+            )
+            items = list(cur.fetchall())
+
+            if new_status == "Đã huỷ":
+                for item in items:
+                    cur.execute(
+                        "UPDATE products SET stock = stock + %s WHERE id = %s",
+                        (item["quantity"], item["product_id"]),
+                    )
+                    if item["unit_id"]:
+                        cur.execute(
+                            "UPDATE product_units SET status = 'available' WHERE id = %s",
+                            (item["unit_id"],),
+                        )
+                cur.execute(
+                    "UPDATE warranties SET status = 'void' WHERE order_id = %s",
+                    (order_id,),
+                )
+
+            elif new_status == "Hoàn tất":
+                today = date.today()
+                for item in items:
+                    if item["unit_id"]:
+                        cur.execute(
+                            "UPDATE product_units SET status = 'sold' WHERE id = %s",
+                            (item["unit_id"],),
+                        )
+
+                    # Tự động kích hoạt phiếu bảo hành nếu sản phẩm có hạn bảo hành > 0
+                    if int(item["warranty_months"]) > 0:
+                        cur.execute(
+                            "SELECT id FROM warranties WHERE order_item_id = %s",
+                            (item["id"],),
+                        )
+                        if cur.fetchone() is None:
+                            end_date = today + timedelta(days=int(item["warranty_months"]) * 30)
+                            cur.execute(
+                                """
+                                INSERT INTO warranties (
+                                    warranty_code, order_id, order_item_id, product_id,
+                                    serial_number, customer_name, customer_phone,
+                                    start_date, end_date, status, note
+                                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'active', %s)
+                                """,
+                                (
+                                    _generate_warranty_code(item["id"]),
+                                    order_id,
+                                    item["id"],
+                                    item["product_id"],
+                                    item["serial_snapshot"] or f"SN-{item['product_id']}-{order_id}",
+                                    order["customer_name"],
+                                    order["phone"],
+                                    today,
+                                    end_date,
+                                    f"Bảo hành {item['warranty_months']} tháng",
+                                ),
+                            )
+
+            cur.execute(
+                """
+                UPDATE orders
+                SET status = %s, updated_at = NOW()
+                WHERE id = %s
+                RETURNING *
+                """,
+                (new_status, order_id),
+            )
+            updated = cur.fetchone()
+
+            cur.execute(
+                """
+                INSERT INTO order_status_history (order_id, status, note, changed_by)
+                VALUES (%s, %s, %s, %s)
+                """,
+                (
+                    order_id,
+                    new_status,
+                    note.strip() or f"Chuyển trạng thái sang '{new_status}'",
+                    changed_by,
+                ),
+            )
+
+            return dict(updated)

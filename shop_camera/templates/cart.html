@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+
+{% block title %}Giỏ hàng · Shop_Camera{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="fw-bold mb-0"><i class="bi bi-cart3 text-warning me-2"></i>Giỏ hàng của bạn</h3>
+    <a href="{{ url_for('shop.product_list') }}" class="btn btn-outline-secondary btn-sm">← Tiếp tục xem thiết bị</a>
+</div>
+
+{% for warn in cart.mount_warnings %}
+<div class="alert alert-warning shadow-sm border-warning">
+    <i class="bi bi-exclamation-triangle-fill me-2"></i><strong>{{ warn }}</strong>
+</div>
+{% endfor %}
+
+{% if cart['items'] %}
+<div class="card border-0 shadow-sm p-3 mb-4">
+    <div class="table-responsive">
+        <table class="table align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Thiết bị</th>
+                    <th class="text-center">Ngàm / Tình trạng</th>
+                    <th class="text-end">Đơn giá</th>
+                    <th class="text-center">Số lượng</th>
+                    <th class="text-end">Thành tiền</th>
+                    <th class="text-center">Xóa</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in cart['items'] %}
+                <tr>
+                    <td>
+                        <a href="{{ url_for('shop.product_detail', product_id=item.product.id) }}" class="fw-bold text-dark text-decoration-none">{{ item.product.name }}</a>
+                        <small class="text-muted d-block">SKU: {{ item.product.sku }} · Kho còn: {{ item.product.stock }}</small>
+                    </td>
+                    <td class="text-center">
+                        <span class="badge bg-dark">{{ item.product.mount_type }}</span>
+                        {% if item.product.condition == 'used' %}
+                        <span class="badge bg-warning text-dark">Cũ {{ item.product.condition_percent }}%</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-end fw-semibold">{{ item.unit_price | vnd }}</td>
+                    <td class="text-center">
+                        <div class="btn-group btn-group-sm">
+                            <form method="POST" action="{{ url_for('shop.update_cart', product_id=item.product.id, action='decrease') }}">
+                                <button type="submit" class="btn btn-outline-secondary">−</button>
+                            </form>
+                            <span class="btn btn-light disabled text-dark fw-bold">{{ item.quantity }}</span>
+                            <form method="POST" action="{{ url_for('shop.update_cart', product_id=item.product.id, action='increase') }}">
+                                <button type="submit" class="btn btn-outline-secondary" {% if item.is_max %}disabled{% endif %}>+</button>
+                            </form>
+                        </div>
+                    </td>
+                    <td class="text-end fw-bold text-danger">{{ item.line_total | vnd }}</td>
+                    <td class="text-center">
+                        <form method="POST" action="{{ url_for('shop.update_cart', product_id=item.product.id, action='remove') }}">
+                            <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                        </form>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot class="table-light">
+                <tr>
+                    <td colspan="4" class="text-end fw-bold">Tạm tính:</td>
+                    <td class="text-end fw-bold text-danger fs-5">{{ cart.subtotal | vnd }}</td>
+                    <td></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center">
+    <form method="POST" action="{{ url_for('shop.clear_cart') }}" onsubmit="return confirm('Xóa toàn bộ giỏ hàng?');">
+        <button type="submit" class="btn btn-outline-danger btn-sm">Xóa giỏ hàng</button>
+    </form>
+    <a href="{{ url_for('shop.checkout') }}" class="btn btn-primary btn-lg px-4 fw-bold">Đặt hàng & Thanh toán →</a>
+</div>
+{% else %}
+<div class="card border-0 shadow-sm p-5 text-center text-muted">
+    <i class="bi bi-cart-x fs-1 mb-2"></i>
+    <p class="mb-3">Giỏ hàng của bạn đang trống.</p>
+    <a href="{{ url_for('shop.product_list') }}" class="btn btn-primary btn-sm mx-auto">Khám phá máy ảnh & ống kính</a>
+</div>
+{% endif %}
+{% endblock %}

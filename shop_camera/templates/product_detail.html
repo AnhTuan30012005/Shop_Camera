@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}{{ product.name }} · Shop_Camera{% endblock %}
+
+{% block content %}
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="{{ url_for('shop.product_list') }}">Thiết bị</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('shop.product_list', category=product.category_slug) }}">{{ product.category_name }}</a></li>
+        <li class="breadcrumb-item active">{{ product.name }}</li>
+    </ol>
+</nav>
+
+<div class="card border-0 shadow-sm p-4 mb-4">
+    <div class="row g-4">
+        <div class="col-md-5 text-center">
+            {% if product.image_filename %}
+            <img src="{{ url_for('static', filename='uploads/' ~ product.image_filename) }}" class="img-fluid rounded-3 shadow-sm" style="max-height: 360px; object-fit: cover;" alt="{{ product.name }}">
+            {% else %}
+            <div class="bg-light rounded-3 border d-flex align-items-center justify-content-center" style="height: 320px;">
+                <i class="bi bi-camera text-secondary opacity-50" style="font-size: 5rem;"></i>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="col-md-7 d-flex flex-column">
+            <div class="d-flex flex-wrap gap-2 mb-2">
+                <span class="badge bg-dark">{{ product.brand_name }}</span>
+                <span class="badge bg-info text-dark">Ngàm: {{ product.mount_type }}</span>
+                {% if product.condition == 'new' %}
+                <span class="badge bg-success">Hàng Mới 100%</span>
+                {% else %}
+                <span class="badge bg-warning text-dark">Máy Cũ · Ngoại hình {{ product.condition_percent }}%</span>
+                {% endif %}
+                <span class="badge bg-light text-dark border">Bảo hành {{ product.warranty_months }} tháng</span>
+            </div>
+
+            <h2 class="fw-bold text-dark mb-1">{{ product.name }}</h2>
+            <small class="text-muted mb-3">Mã SKU: <code>{{ product.sku }}</code></small>
+
+            <div class="p-3 bg-light rounded-3 mb-3 d-flex align-items-baseline gap-3">
+                <span class="fs-2 fw-bold text-danger">{{ product.price | vnd }}</span>
+                {% if product.original_price and product.original_price > product.price %}
+                <span class="text-muted text-decoration-line-through">{{ product.original_price | vnd }}</span>
+                {% endif %}
+            </div>
+
+            <p class="text-secondary mb-3">{{ product.description }}</p>
+
+            <!-- Thông tin Serial & Shutter Count cho máy cũ / quản lý unit -->
+            {% if units %}
+            <div class="mb-3">
+                <h6 class="fw-bold small text-uppercase text-muted mb-2">Chi tiết Serial / Số Shot sẵn sàng tại shop:</h6>
+                <div class="list-group list-group-flush border rounded-3">
+                    {% for u in units %}
+                    <div class="list-group-item d-flex justify-content-between align-items-center py-2">
+                        <div>
+                            <strong class="text-dark">SN: {{ u.serial_number }}</strong>
+                            {% if u.cosmetic_note %}
+                            <small class="text-muted d-block">{{ u.cosmetic_note }}</small>
+                            {% endif %}
+                        </div>
+                        {% if u.shutter_count is not none %}
+                        <span class="badge bg-secondary">{{ "{:,}".format(u.shutter_count) }} Shot</span>
+                        {% else %}
+                        <span class="badge bg-success">Sẵn sàng</span>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Thao tác thêm giỏ hàng & so sánh -->
+            <div class="mt-auto pt-3 border-top">
+                {% if product.stock > 0 %}
+                    {% if max_addable > 0 %}
+                    <form method="POST" action="{{ url_for('shop.add_to_cart', product_id=product.id) }}" class="d-flex flex-wrap gap-2 align-items-center">
+                        <div class="input-group" style="width: 140px;">
+                            <button type="button" class="btn btn-outline-secondary" onclick="stepQty(-1)">−</button>
+                            <input type="number" id="qtyInput" name="quantity" class="form-control text-center fw-bold" value="1" min="1" max="{{ max_addable }}">
+                            <button type="button" class="btn btn-outline-secondary" onclick="stepQty(1)">+</button>
+                        </div>
+                        <button type="submit" class="btn btn-primary px-4 fw-bold">
+                            <i class="bi bi-cart-plus me-1"></i>Thêm vào giỏ ({{ product.stock }} có sẵn)
+                        </button>
+                    </form>
+                    {% else %}
+                    <div class="alert alert-warning py-2 mb-2">Bạn đã thêm toàn bộ {{ product.stock }} sản phẩm khả dụng vào giỏ hàng.</div>
+                    {% endif %}
+                {% else %}
+                <button class="btn btn-secondary px-4" disabled>Tạm hết hàng</button>
+                {% endif %}
+
+                <form method="POST" action="{{ url_for('shop.toggle_compare', product_id=product.id) }}" class="mt-2">
+                    <button type="submit" class="btn btn-outline-dark btn-sm">
+                        <i class="bi bi-layout-split me-1"></i>Thêm / Gỡ khỏi bảng so sánh
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Thông số kỹ thuật JSONB -->
+{% if product.specs %}
+<div class="card border-0 shadow-sm p-4 mb-4">
+    <h5 class="fw-bold mb-3"><i class="bi bi-cpu text-primary me-2"></i>Thông số kỹ thuật chi tiết</h5>
+    <div class="table-responsive">
+        <table class="table table-striped align-middle mb-0">
+            <tbody>
+                {% for k, v in product.specs.items() %}
+                <tr>
+                    <th style="width: 240px;" class="text-capitalize text-muted">{{ k.replace('_', ' ') }}</th>
+                    <td class="fw-semibold">{{ v }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- Gợi ý sản phẩm tương thích ngàm -->
+{% if compatible %}
+<div class="card border-0 shadow-sm p-4">
+    <h5 class="fw-bold mb-3">
+        <i class="bi bi-plug-fill text-success me-2"></i>
+        {% if product.product_type == 'lens' %}
+            Thân máy tương thích ngàm {{ product.mount_type }}
+        {% else %}
+            Ống kính & Phụ kiện khớp ngàm {{ product.mount_type }}
+        {% endif %}
+    </h5>
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-md-4 g-3">
+        {% for cp in compatible %}
+        <div class="col">
+            <div class="card h-100 border">
+                <div class="card-body d-flex flex-column p-3">
+                    <small class="text-muted">{{ cp.brand_name }} · {{ cp.mount_type }}</small>
+                    <a href="{{ url_for('shop.product_detail', product_id=cp.id) }}" class="fw-bold text-dark text-decoration-none mb-2">{{ cp.name }}</a>
+                    <div class="mt-auto d-flex justify-content-between align-items-center">
+                        <span class="fw-bold text-danger">{{ cp.price | vnd }}</span>
+                        <a href="{{ url_for('shop.product_detail', product_id=cp.id) }}" class="btn btn-sm btn-outline-primary">Xem</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function stepQty(delta) {
+    const el = document.getElementById("qtyInput");
+    if (!el) return;
+    const min = parseInt(el.min) || 1;
+    const max = parseInt(el.max) || 1;
+    let val = (parseInt(el.value) || 1) + delta;
+    val = Math.max(min, Math.min(max, val));
+    el.value = val;
+}
+</script>
+{% endblock %}

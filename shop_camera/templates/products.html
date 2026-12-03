@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}Danh mục Máy ảnh & Ống kính · Shop_Camera{% endblock %}
+
+{% block content %}
+<div class="p-4 mb-4 rounded-4 text-white shadow-sm" style="background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);">
+    <div class="row align-items-center">
+        <div class="col-lg-8">
+            <span class="badge bg-warning text-dark fw-bold mb-2">MỚI 100% & HÀNG CŨ KIỂM ĐỊNH SERIAL / SHUTTER COUNT</span>
+            <h1 class="h3 fw-bold mb-2">Chọn đúng Body, khớp đúng Ngàm ống kính</h1>
+            <p class="mb-0 text-light opacity-75">
+                Tự động gợi ý ống kính tương thích ngàm (Sony E, Canon RF, Fujifilm X, Nikon Z), bảo hành điện tử theo số Serial.
+            </p>
+        </div>
+        <div class="col-lg-4 text-lg-end mt-3 mt-lg-0">
+            <a href="{{ url_for('shop.warranty_lookup') }}" class="btn btn-outline-light fw-semibold">
+                <i class="bi bi-patch-check me-1"></i>Tra cứu Bảo hành Serial
+            </a>
+        </div>
+    </div>
+</div>
+
+<!-- Bộ lọc đa điều kiện -->
+<div class="card border-0 shadow-sm p-3 mb-4">
+    <form method="GET" action="{{ url_for('shop.product_list') }}" class="row g-2 align-items-end">
+        <div class="col-md-3">
+            <label class="form-label small fw-bold text-muted mb-1">Tìm kiếm</label>
+            <input type="text" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="Tên máy, SKU, hãng...">
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-bold text-muted mb-1">Danh mục</label>
+            <select name="category" class="form-select form-select-sm">
+                <option value="">Tất cả loại</option>
+                {% for cat in categories %}
+                <option value="{{ cat.slug }}" {% if filters.category == cat.slug %}selected{% endif %}>{{ cat.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-bold text-muted mb-1">Hãng</label>
+            <select name="brand" class="form-select form-select-sm">
+                <option value="">Tất cả hãng</option>
+                {% for br in brands %}
+                <option value="{{ br.slug }}" {% if filters.brand == br.slug %}selected{% endif %}>{{ br.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-2">
+            <label class="form-label small fw-bold text-muted mb-1">Ngàm (Mount)</label>
+            <select name="mount" class="form-select form-select-sm">
+                <option value="">Mọi ngàm</option>
+                {% for m in mounts %}
+                <option value="{{ m }}" {% if filters.mount == m %}selected{% endif %}>{{ m }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-md-1">
+            <label class="form-label small fw-bold text-muted mb-1">Tình trạng</label>
+            <select name="condition" class="form-select form-select-sm">
+                <option value="">Mọi</option>
+                <option value="new" {% if filters.condition == 'new' %}selected{% endif %}>Mới</option>
+                <option value="used" {% if filters.condition == 'used' %}selected{% endif %}>Cũ</option>
+            </select>
+        </div>
+        <div class="col-md-2 d-flex gap-1">
+            <button type="submit" class="btn btn-primary btn-sm flex-grow-1 fw-semibold">
+                <i class="bi bi-funnel me-1"></i>Lọc
+            </button>
+            <a href="{{ url_for('shop.product_list') }}" class="btn btn-outline-secondary btn-sm" title="Xóa bộ lọc">
+                <i class="bi bi-arrow-counterclockwise"></i>
+            </a>
+        </div>
+    </form>
+</div>
+
+<!-- Lưới sản phẩm -->
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <span class="text-muted small">Tìm thấy <strong>{{ pagination.total }}</strong> thiết bị phù hợp</span>
+    <div class="btn-group btn-group-sm">
+        <a href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, condition=filters.condition, sort='newest') }}" class="btn {% if filters.sort == 'newest' %}btn-dark{% else %}btn-outline-secondary{% endif %}">Mới nhất</a>
+        <a href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, condition=filters.condition, sort='price_asc') }}" class="btn {% if filters.sort == 'price_asc' %}btn-dark{% else %}btn-outline-secondary{% endif %}">Giá tăng</a>
+        <a href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, condition=filters.condition, sort='price_desc') }}" class="btn {% if filters.sort == 'price_desc' %}btn-dark{% else %}btn-outline-secondary{% endif %}">Giá giảm</a>
+    </div>
+</div>
+
+{% if products %}
+<div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 g-4 mb-4">
+    {% for p in products %}
+    <div class="col">
+        <div class="card card-product h-100 d-flex flex-column position-relative">
+            <div class="position-absolute top-0 start-0 p-2 d-flex gap-1">
+                {% if p.condition == 'new' %}
+                <span class="badge bg-success">Mới 100%</span>
+                {% else %}
+                <span class="badge bg-warning text-dark">Cũ {{ p.condition_percent }}%</span>
+                {% endif %}
+                <span class="badge bg-dark bg-opacity-75">{{ p.mount_type }}</span>
+            </div>
+
+            <a href="{{ url_for('shop.product_detail', product_id=p.id) }}" class="text-decoration-none">
+                {% if p.image_filename %}
+                <img src="{{ url_for('static', filename='uploads/' ~ p.image_filename) }}" class="w-100 product-thumb" alt="{{ p.name }}">
+                {% else %}
+                <div class="product-thumb d-flex align-items-center justify-content-center text-secondary">
+                    <i class="bi {% if p.product_type == 'lens' %}bi-vinyl{% elif p.product_type == 'accessory' %}bi-bag-check{% else %}bi-camera{% endif %} fs-1 opacity-50"></i>
+                </div>
+                {% endif %}
+            </a>
+
+            <div class="card-body d-flex flex-column p-3">
+                <div class="small text-muted fw-semibold mb-1">{{ p.brand_name }} · {{ p.category_name }}</div>
+                <h6 class="fw-bold mb-2">
+                    <a href="{{ url_for('shop.product_detail', product_id=p.id) }}" class="text-dark text-decoration-none line-clamp-2">{{ p.name }}</a>
+                </h6>
+
+                <div class="mt-auto pt-2 border-top">
+                    <div class="d-flex justify-content-between align-items-baseline mb-2">
+                        <span class="fw-bold text-danger fs-5">{{ p.price | vnd }}</span>
+                        {% if p.stock > 0 %}
+                        <span class="badge bg-light text-dark border">Còn {{ p.stock }}</span>
+                        {% else %}
+                        <span class="badge bg-danger">Hết hàng</span>
+                        {% endif %}
+                    </div>
+
+                    <div class="d-flex gap-1">
+                        {% if p.stock > 0 %}
+                        <form method="POST" action="{{ url_for('shop.add_to_cart', product_id=p.id) }}" class="flex-grow-1">
+                            <button type="submit" class="btn btn-primary btn-sm w-100 fw-semibold">
+                                + Thêm vào giỏ
+                            </button>
+                        </form>
+                        {% else %}
+                        <button class="btn btn-secondary btn-sm flex-grow-1" disabled>Hết hàng</button>
+                        {% endif %}
+                        <form method="POST" action="{{ url_for('shop.toggle_compare', product_id=p.id) }}">
+                            <button type="submit" class="btn btn-outline-secondary btn-sm" title="So sánh thông số">
+                                <i class="bi bi-layout-split"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{% if pagination.total_pages > 1 %}
+<nav class="d-flex justify-content-center">
+    <ul class="pagination pagination-sm">
+        {% for p in range(1, pagination.total_pages + 1) %}
+        <li class="page-item {% if p == pagination.page %}active{% endif %}">
+            <a class="page-link" href="{{ url_for('shop.product_list', page=p, q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, condition=filters.condition, sort=filters.sort) }}">{{ p }}</a>
+        </li>
+        {% endfor %}
+    </ul>
+</nav>
+{% endif %}
+{% else %}
+<div class="card border-0 shadow-sm p-5 text-center text-muted">
+    <i class="bi bi-camera-video-off fs-1 mb-2"></i>
+    <p class="mb-2">Không tìm thấy thiết bị nào khớp điều kiện lọc.</p>
+    <a href="{{ url_for('shop.product_list') }}" class="btn btn-outline-primary btn-sm mx-auto">Xem tất cả thiết bị</a>
+</div>
+{% endif %}
+{% endblock %}
