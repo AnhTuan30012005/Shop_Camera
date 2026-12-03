@@ -19,6 +19,7 @@
                         <td class="text-center"><span class="badge bg-primary">{{ b.product_count }}</span></td>
                         <td class="text-end">
                             <form method="POST" action="{{ url_for('admin.remove_brand', brand_id=b.id) }}" class="d-inline">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-sm btn-outline-danger" {% if b.product_count > 0 %}disabled title="Đang có sản phẩm"{% endif %}>Xóa</button>
                             </form>
                         </td>

@@ -382,6 +382,8 @@ def test_rest_api_v1_endpoints(client, monkeypatch):
         },
     )
     assert res_ok.status_code == 201
+    assert res_ok.headers["Location"].endswith("/api/v1/products/99")
+    assert '"Tạo sản phẩm thành công"' in res_ok.get_data(as_text=True)
     assert client.put("/api/v1/products/1", headers={"X-API-Key": "test-api-key"}, json={"name": "A"}).status_code == 200
 
     res_ord = client.post(
@@ -394,6 +396,12 @@ def test_rest_api_v1_endpoints(client, monkeypatch):
         },
     )
     assert res_ord.status_code == 201
+    assert res_ord.headers["Location"].endswith("/api/v1/orders/CAM-API-7")
+
+    # 405 JSON cho endpoint API sai HTTP method
+    res_405 = client.put("/api/v1/health")
+    assert res_405.status_code == 405
+    assert "error" in res_405.get_json()
 
     res_patch = client.patch(
         "/api/v1/orders/7/status",
@@ -416,3 +424,14 @@ def test_rest_api_v1_endpoints(client, monkeypatch):
         lambda **kw: (_ for _ in ()).throw(OrderError("Sai chuyển trạng thái")),
     )
     assert client.patch("/api/v1/orders/7/status", headers={"X-API-Key": "test-api-key"}, json={"status": "Sai"}).status_code == 400
+
+
+def test_csrf_protection_enforced_on_web_post(monkeypatch):
+    class _CsrfConfig(TestingConfig):
+        WTF_CSRF_ENABLED = True
+
+    app = create_app(_CsrfConfig, skip_db_init=True)
+    c = app.test_client()
+    # POST không có csrf_token bị chặn và chuyển hướng kèm thông báo
+    res = c.post("/compare/toggle/1", follow_redirects=False)
+    assert res.status_code == 302

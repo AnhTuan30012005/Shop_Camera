@@ -45,10 +45,12 @@
                     <td class="text-center">
                         <div class="btn-group btn-group-sm">
                             <form method="POST" action="{{ url_for('shop.update_cart', product_id=item.product.id, action='decrease') }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-outline-secondary">−</button>
                             </form>
                             <span class="btn btn-light disabled text-dark fw-bold">{{ item.quantity }}</span>
                             <form method="POST" action="{{ url_for('shop.update_cart', product_id=item.product.id, action='increase') }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-outline-secondary" {% if item.is_max %}disabled{% endif %}>+</button>
                             </form>
                         </div>
@@ -56,6 +58,7 @@
                     <td class="text-end fw-bold text-danger">{{ item.line_total | vnd }}</td>
                     <td class="text-center">
                         <form method="POST" action="{{ url_for('shop.update_cart', product_id=item.product.id, action='remove') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
                         </form>
                     </td>
@@ -75,6 +78,7 @@
 
 <div class="d-flex justify-content-between align-items-center">
     <form method="POST" action="{{ url_for('shop.clear_cart') }}" onsubmit="return confirm('Xóa toàn bộ giỏ hàng?');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="btn btn-outline-danger btn-sm">Xóa giỏ hàng</button>
     </form>
     <a href="{{ url_for('shop.checkout') }}" class="btn btn-primary btn-lg px-4 fw-bold">Đặt hàng & Thanh toán →</a>

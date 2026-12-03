@@ -7,6 +7,10 @@
 
 > **Đồ án Cuối kỳ Học phần Phần mềm Mã nguồn mở** — Khoa Công nghệ Thông tin, Trường Đại học Khoa học, Đại học Huế (HUSC).
 
+- **Bản chạy trực tuyến (Render Live Demo):** https://shop-camera-ll6c.onrender.com
+- **Tài liệu API tương tác (Swagger UI):** https://shop-camera-ll6c.onrender.com/api/docs
+- **Bản đồ ánh xạ chức năng → mã nguồn (dành cho tra cứu & bảo vệ):** [FEATURE_MAP.md](FEATURE_MAP.md)
+
 **Shop_Camera** là ứng dụng web thương mại điện tử và REST API chuyên biệt cho cửa hàng kinh doanh máy ảnh, ống kính và phụ kiện nhiếp ảnh — hỗ trợ cả **hàng mới 100%** lẫn **hàng đã qua sử dụng (Used)** quản lý chi tiết theo từng **Số Serial**, **Số Shot (Shutter Count)**, kiểm tra **tương thích ngàm ống kính** và **bảo hành điện tử tự động**.
 
 ---
