@@ -55,6 +55,7 @@ shop_camera = [
     "templates/*.html",
     "templates/admin/*.html",
     "static/css/*",
+    "static/img/products/*",
     "static/uploads/.gitkeep",
 ]
 

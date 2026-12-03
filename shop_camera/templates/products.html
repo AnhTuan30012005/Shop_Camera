@@ -29,11 +29,51 @@
     </div>
 </section>
 
-<!-- Quick Category Pills -->
-<nav class="category-quick-strip mb-3" aria-label="Danh mục nhanh">
+<!-- 4-Column Retail Trust Strip (CellphoneS / VJShop style) -->
+<section class="row row-cols-2 row-cols-lg-4 g-2 mb-3" aria-label="Cam kết dịch vụ">
+    <div class="col">
+        <div class="retail-service-card">
+            <span class="retail-service-icon"><i class="bi bi-arrow-repeat"></i></span>
+            <div class="small lh-sm">
+                <div class="fw-bold">Thu cũ đổi mới</div>
+                <div class="text-muted" style="font-size:0.74rem;">Trợ giá lên đời đến 2.000.000đ</div>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="retail-service-card">
+            <span class="retail-service-icon"><i class="bi bi-credit-card-2-front"></i></span>
+            <div class="small lh-sm">
+                <div class="fw-bold">Trả góp 0%</div>
+                <div class="text-muted" style="font-size:0.74rem;">Thẻ tín dụng · Duyệt nhanh 15 phút</div>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="retail-service-card">
+            <span class="retail-service-icon"><i class="bi bi-stars"></i></span>
+            <div class="small lh-sm">
+                <div class="fw-bold">Vệ sinh cảm biến</div>
+                <div class="text-muted" style="font-size:0.74rem;">Miễn phí định kỳ trọn đời máy</div>
+            </div>
+        </div>
+    </div>
+    <div class="col">
+        <div class="retail-service-card">
+            <span class="retail-service-icon"><i class="bi bi-truck"></i></span>
+            <div class="small lh-sm">
+                <div class="fw-bold">Giao hỏa tốc 2H</div>
+                <div class="text-muted" style="font-size:0.74rem;">Freeship từ 5tr · Đồng kiểm Serial</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Quick Category & Scenario Pills -->
+<nav class="category-quick-strip mb-3" aria-label="Danh mục và nhu cầu nhanh">
     <a href="{{ url_for('shop.product_list') }}"
-       class="category-pill {% if not filters.category %}active{% endif %}"
-       {% if not filters.category %}aria-current="true"{% endif %}>
+       class="category-pill {% if not filters.category and not filters.get('origin') and not filters.mount and not filters.q %}active{% endif %}"
+       {% if not filters.category and not filters.get('origin') and not filters.mount and not filters.q %}aria-current="true"{% endif %}>
         <i class="bi bi-grid-fill"></i> Tất cả sản phẩm
     </a>
     {% for c in categories %}
@@ -43,6 +83,14 @@
         {{ c.name }}
     </a>
     {% endfor %}
+    <a href="{{ url_for('shop.product_list', origin='used') }}"
+       class="category-pill {% if filters.get('origin') == 'used' %}active{% endif %}">
+        <i class="bi bi-patch-check text-warning"></i> Máy Cũ Test 30 ngày
+    </a>
+    <a href="{{ url_for('shop.product_list', q='Vlog') }}"
+       class="category-pill {% if filters.q == 'Vlog' %}active{% endif %}">
+        <i class="bi bi-camera-video text-danger"></i> Quay Vlog 4K
+    </a>
 </nav>
 
 <div class="row g-3 align-items-start">
@@ -191,7 +239,7 @@
                         </div>
 
                         {% if p.image_filename %}
-                        <img src="{{ url_for('static', filename='uploads/' ~ p.image_filename) }}" alt="{{ p.name }}" loading="lazy">
+                        <img src="{{ product_img_url(p.image_filename) }}" alt="{{ p.name }}" loading="lazy">
                         {% else %}
                         <div class="text-center text-secondary">
                             <i class="bi {% if p.product_type == 'lens' %}bi-bullseye{% elif p.product_type == 'drone' %}bi-airplane{% else %}bi-camera-fill{% endif %}" style="font-size: 3.4rem; opacity: 0.45;"></i>
@@ -215,9 +263,11 @@
                         </a>
 
                         {% if p.specs %}
-                        <div class="small text-muted mb-2 text-truncate">
+                        <div class="spec-chip-row mb-2">
                             {% for k, v in p.specs.items() %}
-                            {% if loop.index <= 2 %}<span>{{ v }}</span>{% if not loop.last %} · {% endif %}{% endif %}
+                            {% if loop.index <= 2 %}
+                            <span class="spec-chip" title="{{ k }}: {{ v }}">{{ v }}</span>
+                            {% endif %}
                             {% endfor %}
                         </div>
                         {% endif %}
@@ -227,14 +277,15 @@
                             <div class="retail-price fs-6 mb-1">Liên hệ đặt hàng</div>
                             <div class="small text-muted mb-2">Gọi 1900 6868 để nhận báo giá</div>
                             {% else %}
-                            <div class="d-flex align-items-baseline gap-2 mb-1">
+                            <div class="d-flex align-items-baseline flex-wrap gap-2 mb-1">
                                 <span class="retail-price fs-5">{{ p.price | vnd }}</span>
                                 {% if p.original_price and p.original_price > p.price %}
                                 <span class="retail-price-old">{{ p.original_price | vnd }}</span>
                                 {% endif %}
                             </div>
-                            <div class="small text-muted mb-2">
-                                Bảo hành {{ p.warranty_months }} tháng · Đổi {{ p.get('test_days', 15) }} ngày
+                            <div class="d-flex justify-content-between align-items-center small text-muted mb-2">
+                                <span>BH {{ p.warranty_months }}T · Đổi {{ p.get('test_days', 15) }}N</span>
+                                <span class="text-success fw-semibold"><i class="bi bi-credit-card me-1"></i>Trả góp 0%</span>
                             </div>
                             {% endif %}
 

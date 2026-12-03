@@ -57,8 +57,15 @@
             <tr>
                 <td><code>{{ p.sku }}</code></td>
                 <td>
-                    <div class="fw-bold">{{ p.name }}</div>
-                    <div class="text-muted">{{ p.brand_name }} · {{ p.category_name }}</div>
+                    <div class="d-flex align-items-center gap-2">
+                        {% if p.image_filename %}
+                        <img src="{{ product_img_url(p.image_filename) }}" alt="{{ p.name }}" class="rounded border bg-light" style="width:44px; height:44px; object-fit:contain; padding:2px; flex-shrink:0;">
+                        {% endif %}
+                        <div>
+                            <div class="fw-bold">{{ p.name }}</div>
+                            <div class="text-muted">{{ p.brand_name }} · {{ p.category_name }}</div>
+                        </div>
+                    </div>
                 </td>
                 <td>
                     <span class="sc-badge sc-badge-dark">{{ p.mount_type }}</span>

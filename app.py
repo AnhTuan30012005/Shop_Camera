@@ -12,8 +12,16 @@ app = create_app()
 def ensure_initialized() -> None:
     """Khởi tạo/nâng cấp schema & dữ liệu mẫu an toàn khi chạy ứng dụng."""
     with app.app_context():
-        exists = fetch_one("SELECT to_regclass('public.warranty_service_tickets') AS tbl")
-        if exists and exists.get("tbl"):
+        tickets_tbl = fetch_one("SELECT to_regclass('public.warranty_service_tickets') AS tbl")
+        enriched = (
+            fetch_one(
+                "SELECT 1 AS ok FROM products WHERE sku = 'RC-GR4-MONO' AND image_filename LIKE %s LIMIT 1",
+                ("img/%",),
+            )
+            if tickets_tbl and tickets_tbl.get("tbl")
+            else None
+        )
+        if tickets_tbl and tickets_tbl.get("tbl") and enriched and enriched.get("ok"):
             return
         init_schema()
         seed_database()

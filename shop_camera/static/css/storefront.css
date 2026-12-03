@@ -671,3 +671,65 @@ body {
         min-height: auto;
     }
 }
+
+/* Retail Service Strip, Spec Badges & Showroom Availability */
+.retail-service-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 0.7rem 0.85rem;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    height: 100%;
+    box-shadow: var(--shadow-xs);
+}
+
+.retail-service-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: var(--retail-red-soft);
+    color: var(--retail-red);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
+}
+
+.spec-chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+}
+
+.spec-chip {
+    display: inline-block;
+    max-width: 100%;
+    padding: 0.16rem 0.48rem;
+    border-radius: 6px;
+    background: var(--muted);
+    color: var(--muted-foreground);
+    border: 1px solid var(--border);
+    font-size: 0.7rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.branch-stock-box {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: #ffffff;
+    overflow: hidden;
+}
+
+.branch-stock-header {
+    background: #f8fafc;
+    padding: 0.55rem 0.9rem;
+    border-bottom: 1px solid var(--border);
+    font-weight: 700;
+    font-size: 0.84rem;
+}

@@ -26,7 +26,7 @@
         <div class="col-lg-5">
             <div class="border rounded-3 bg-light p-4 text-center d-flex align-items-center justify-content-center" style="min-height: 360px;">
                 {% if product.image_filename %}
-                <img src="{{ url_for('static', filename='uploads/' ~ product.image_filename) }}"
+                <img src="{{ product_img_url(product.image_filename) }}"
                      alt="{{ product.name }}" class="img-fluid" style="max-height: 320px; object-fit: contain;">
                 {% else %}
                 <div class="text-secondary py-5">
@@ -40,7 +40,7 @@
             <div class="d-flex flex-wrap gap-2 mt-2">
                 {% for img in images %}
                 <div class="border rounded p-1 bg-white" style="width: 68px; height: 68px;">
-                    <img src="{{ url_for('static', filename='uploads/' ~ img.image_filename) }}"
+                    <img src="{{ product_img_url(img.image_filename) }}"
                          alt="{{ product.name }}" class="w-100 h-100" style="object-fit: contain;">
                 </div>
                 {% endfor %}
@@ -89,9 +89,15 @@
             </div>
 
             <h1 class="h3 fw-bold mb-1">{{ product.name }}</h1>
-            <div class="small text-muted mb-3">
-                SKU: <code class="text-dark">{{ display_sku }}</code>
-                · Tồn kho: <strong class="tabular-nums">{{ display_stock }}</strong> sản phẩm
+            <div class="d-flex flex-wrap align-items-center gap-2 small text-muted mb-3">
+                <span>SKU: <code class="text-dark">{{ display_sku }}</code></span>
+                <span>·</span>
+                <span>Tồn kho: <strong class="tabular-nums">{{ display_stock }}</strong> sản phẩm</span>
+                {% if reviews %}
+                <span>·</span>
+                <span class="text-warning fw-bold"><i class="bi bi-star-fill"></i> 5.0</span>
+                <span>({{ reviews|length }} đánh giá)</span>
+                {% endif %}
             </div>
 
             <!-- Retail Price Panel -->
@@ -107,6 +113,10 @@
                     {% set pct = (((product.original_price - display_price) * 100) // product.original_price) %}
                     <span class="sc-badge sc-badge-red-solid">Tiết kiệm {{ pct }}%</span>
                     {% endif %}
+                </div>
+                <div class="d-flex flex-wrap gap-3 small text-muted mt-1">
+                    <span><i class="bi bi-credit-card text-success me-1"></i>Trả góp 0% qua thẻ tín dụng</span>
+                    <span><i class="bi bi-arrow-repeat text-primary me-1"></i>Thu cũ đổi mới trợ giá đến 2.000.000đ</span>
                 </div>
                 {% endif %}
             </div>
@@ -189,6 +199,27 @@
                         <i class="bi bi-arrow-left-right me-1"></i>So sánh
                     </button>
                 </form>
+            </div>
+
+            <!-- Showroom Branch Stock (CellphoneS style) -->
+            <div class="branch-stock-box mb-3">
+                <div class="branch-stock-header">
+                    <i class="bi bi-geo-alt-fill text-danger me-1"></i>Hệ thống Showroom còn hàng &amp; hỗ trợ test máy
+                </div>
+                <div class="p-2 px-3 small d-grid gap-1">
+                    <div class="d-flex justify-content-between">
+                        <span><strong>TP. Huế:</strong> 77 Nguyễn Huệ, TP. Huế</span>
+                        <span class="text-success fw-semibold">Sẵn hàng · Test trực tiếp</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span><strong>TP. HCM:</strong> 128 Lê Thị Riêng, Q.1</span>
+                        <span class="text-success fw-semibold">Còn hàng · Giao nhanh 2H</span>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span><strong>Hà Nội:</strong> 64 Thái Hà, Đống Đa</span>
+                        <span class="text-muted">Điều chuyển 24H miễn phí</span>
+                    </div>
+                </div>
             </div>
 
             <!-- Serial Units for Used / Tracked Cameras -->
@@ -320,10 +351,15 @@
     <div class="row row-cols-2 row-cols-md-4 g-3">
         {% for c in compatible %}
         <div class="col">
-            <a href="{{ url_for('shop.product_detail', product_id=c.id) }}" class="sc-card p-3 d-block text-decoration-none text-dark h-100">
+            <a href="{{ url_for('shop.product_detail', product_id=c.id) }}" class="sc-card p-3 d-flex flex-column text-decoration-none text-dark h-100">
+                {% if c.get('image_filename') %}
+                <div class="mb-2 bg-light rounded p-2 text-center" style="height: 110px; display:flex; align-items:center; justify-content:center;">
+                    <img src="{{ product_img_url(c.image_filename) }}" alt="{{ c.name }}" loading="lazy" style="max-height:92px; max-width:100%; object-fit:contain;">
+                </div>
+                {% endif %}
                 <div class="small text-muted mb-1">{{ c.brand_name }} · Ngàm {{ c.mount_type }}</div>
                 <div class="fw-bold small mb-2">{{ c.name }}</div>
-                <div class="retail-price small">{{ 'Liên hệ' if c.get('is_contact_only') or c.price == 0 else (c.price | vnd) }}</div>
+                <div class="retail-price small mt-auto">{{ 'Liên hệ' if c.get('is_contact_only') or c.price == 0 else (c.price | vnd) }}</div>
             </a>
         </div>
         {% endfor %}
