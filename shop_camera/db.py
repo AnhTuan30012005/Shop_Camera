@@ -21,8 +21,9 @@ def init_db_pool(app: Flask) -> None:
         conninfo=dsn,
         min_size=0,
         max_size=5,
-        timeout=20.0,
+        timeout=25.0,
         max_idle=120.0,
+        check=ConnectionPool.check_connection,
         kwargs={"row_factory": dict_row, "connect_timeout": 15},
         open=True,
     )
