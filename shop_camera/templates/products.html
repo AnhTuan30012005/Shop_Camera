@@ -7,7 +7,7 @@
     <div>
         <label for="{{ prefix }}-q" class="form-label small fw-semibold mb-1">Từ khóa / SKU</label>
         <input id="{{ prefix }}-q" type="search" name="q" value="{{ filters.q }}" class="form-control touch-input"
-               placeholder="A7M4, R50 V, Laowa, RS 4...">
+            placeholder="A7M4, R50 V, Laowa, RS 4...">
     </div>
 
     <div>
@@ -15,7 +15,8 @@
         <select id="{{ prefix }}-category" name="category" class="form-select touch-input">
             <option value="">Tất cả danh mục</option>
             {% for c in categories %}
-            <option value="{{ c.slug }}" {% if filters.category == c.slug %}selected{% endif %}>{{ c.name }}{% if c.get('product_count') %} ({{ c.product_count }}){% endif %}</option>
+            <option value="{{ c.slug }}" {% if filters.category==c.slug %}selected{% endif %}>{{ c.name }}{% if
+                c.get('product_count') %} ({{ c.product_count }}){% endif %}</option>
             {% endfor %}
         </select>
     </div>
@@ -25,7 +26,8 @@
         <select id="{{ prefix }}-brand" name="brand" class="form-select touch-input">
             <option value="">Tất cả hãng</option>
             {% for b in brands %}
-            <option value="{{ b.slug }}" {% if filters.brand == b.slug %}selected{% endif %}>{{ b.name }}{% if b.get('product_count') %} ({{ b.product_count }}){% endif %}</option>
+            <option value="{{ b.slug }}" {% if filters.brand==b.slug %}selected{% endif %}>{{ b.name }}{% if
+                b.get('product_count') %} ({{ b.product_count }}){% endif %}</option>
             {% endfor %}
         </select>
     </div>
@@ -35,7 +37,7 @@
         <select id="{{ prefix }}-mount" name="mount" class="form-select touch-input">
             <option value="">Tất cả ngàm</option>
             {% for m in mounts %}
-            <option value="{{ m }}" {% if filters.mount == m %}selected{% endif %}>{{ m }}</option>
+            <option value="{{ m }}" {% if filters.mount==m %}selected{% endif %}>{{ m }}</option>
             {% endfor %}
         </select>
     </div>
@@ -44,9 +46,11 @@
         <label for="{{ prefix }}-origin" class="form-label small fw-semibold mb-1">Nguồn hàng</label>
         <select id="{{ prefix }}-origin" name="origin" class="form-select touch-input">
             <option value="">Tất cả nguồn</option>
-            <option value="official_new" {% if filters.get('origin') == 'official_new' %}selected{% endif %}>Chính hãng Mới</option>
-            <option value="imported_new" {% if filters.get('origin') == 'imported_new' %}selected{% endif %}>Nhập khẩu Mới</option>
-            <option value="used" {% if filters.get('origin') == 'used' %}selected{% endif %}>Máy Cũ Kiểm định</option>
+            <option value="official_new" {% if filters.get('origin')=='official_new' %}selected{% endif %}>Chính hãng
+                Mới</option>
+            <option value="imported_new" {% if filters.get('origin')=='imported_new' %}selected{% endif %}>Nhập khẩu Mới
+            </option>
+            <option value="used" {% if filters.get('origin')=='used' %}selected{% endif %}>Máy Cũ Kiểm định</option>
         </select>
     </div>
 
@@ -54,23 +58,26 @@
         <label for="{{ prefix }}-price" class="form-label small fw-semibold mb-1">Khoảng giá</label>
         <select id="{{ prefix }}-price" name="price_range" class="form-select touch-input">
             <option value="">Mọi mức giá</option>
-            <option value="under_15m" {% if filters.price_range == 'under_15m' %}selected{% endif %}>Dưới 15 triệu</option>
-            <option value="15m_to_40m" {% if filters.price_range == '15m_to_40m' %}selected{% endif %}>15 triệu - 40 triệu</option>
-            <option value="over_40m" {% if filters.price_range == 'over_40m' %}selected{% endif %}>Trên 40 triệu</option>
+            <option value="under_15m" {% if filters.price_range=='under_15m' %}selected{% endif %}>Dưới 15 triệu
+            </option>
+            <option value="15m_to_40m" {% if filters.price_range=='15m_to_40m' %}selected{% endif %}>15 triệu - 40 triệu
+            </option>
+            <option value="over_40m" {% if filters.price_range=='over_40m' %}selected{% endif %}>Trên 40 triệu</option>
         </select>
     </div>
 
     <div>
         <label for="{{ prefix }}-sort" class="form-label small fw-semibold mb-1">Sắp xếp</label>
         <select id="{{ prefix }}-sort" name="sort" class="form-select touch-input">
-            <option value="newest" {% if filters.sort == 'newest' %}selected{% endif %}>Mới cập nhật</option>
-            <option value="price_asc" {% if filters.sort == 'price_asc' %}selected{% endif %}>Giá tăng dần</option>
-            <option value="price_desc" {% if filters.sort == 'price_desc' %}selected{% endif %}>Giá giảm dần</option>
+            <option value="newest" {% if filters.sort=='newest' %}selected{% endif %}>Mới cập nhật</option>
+            <option value="price_asc" {% if filters.sort=='price_asc' %}selected{% endif %}>Giá tăng dần</option>
+            <option value="price_desc" {% if filters.sort=='price_desc' %}selected{% endif %}>Giá giảm dần</option>
         </select>
     </div>
 
     <div class="form-check form-switch py-1">
-        <input class="form-check-input" type="checkbox" id="{{ prefix }}-video" name="has_video" value="1" {% if filters.get('has_video') %}checked{% endif %}>
+        <input class="form-check-input" type="checkbox" id="{{ prefix }}-video" name="has_video" value="1" {% if
+            filters.get('has_video') %}checked{% endif %}>
         <label class="form-check-label small fw-semibold" for="{{ prefix }}-video">Chỉ xem máy có Video Review</label>
     </div>
 
@@ -86,7 +93,9 @@
 {% endmacro %}
 
 {% block content %}
-{% set active_filter_count = (1 if filters.q else 0) + (1 if filters.category else 0) + (1 if filters.brand else 0) + (1 if filters.mount else 0) + (1 if filters.get('origin') else 0) + (1 if filters.get('has_video') else 0) + (1 if filters.price_range else 0) %}
+{% set active_filter_count = (1 if filters.q else 0) + (1 if filters.category else 0) + (1 if filters.brand else 0) + (1
+if filters.mount else 0) + (1 if filters.get('origin') else 0) + (1 if filters.get('has_video') else 0) + (1 if
+filters.price_range else 0) %}
 
 <!-- Compact Category Rail + Expandable Menu -->
 <section class="mb-2 mb-md-3" aria-label="Danh mục thiết bị">
@@ -102,20 +111,21 @@
             <i class="bi bi-chevron-down small"></i>
         </button>
 
-        {% set top_categories = categories[:5] %}
+        {% set top_categories = categories[:4] %}
         {% set top_slugs = top_categories | map(attribute='slug') | list %}
         <nav class="category-quick-strip flex-grow-1" aria-label="Danh mục nhanh">
             <a href="{{ url_for('shop.product_list') }}"
-               class="category-pill {% if not filters.category and not filters.get('origin') and not filters.mount and not filters.q and not filters.get('has_video') %}active{% endif %}"
-               {% if not filters.category and not filters.get('origin') and not filters.mount and not filters.q and not filters.get('has_video') %}aria-current="true"{% endif %}>
+                class="category-pill {% if not filters.category and not filters.get('origin') and not filters.mount and not filters.q and not filters.get('has_video') %}active{% endif %}"
+                {% if not filters.category and not filters.get('origin') and not filters.mount and not filters.q and not
+                filters.get('has_video') %}aria-current="true" {% endif %}>
                 Tất cả
             </a>
             <a href="{{ url_for('shop.product_list', has_video='1') }}"
-               class="category-pill {% if filters.get('has_video') %}active{% endif %}">
+                class="category-pill {% if filters.get('has_video') %}active{% endif %}">
                 <i class="bi bi-play-circle-fill text-danger"></i> Video
             </a>
             <a href="{{ url_for('shop.product_list', origin='used') }}"
-               class="category-pill {% if filters.get('origin') == 'used' %}active{% endif %}">
+                class="category-pill {% if filters.get('origin') == 'used' %}active{% endif %}">
                 Máy cũ
             </a>
             {% if filters.category and filters.category not in top_slugs %}
@@ -130,10 +140,11 @@
             {% endif %}
             {% for c in top_categories %}
             <a href="{{ url_for('shop.product_list', category=c.slug) }}"
-               class="category-pill {% if filters.category == c.slug %}active{% endif %}"
-               {% if filters.category == c.slug %}aria-current="true"{% endif %}>
+                class="category-pill {% if filters.category == c.slug %}active{% endif %}" {% if
+                filters.category==c.slug %}aria-current="true" {% endif %}>
                 <span>{{ c.name }}</span>
-                {% if c.get('product_count') %}<small class="opacity-75 tabular-nums">({{ c.product_count }})</small>{% endif %}
+                {% if c.get('product_count') %}<small class="opacity-75 tabular-nums">({{ c.product_count }})</small>{%
+                endif %}
             </a>
             {% endfor %}
         </nav>
@@ -149,9 +160,10 @@
                 {% for c in categories %}
                 <div class="col">
                     <a href="{{ url_for('shop.product_list', category=c.slug) }}"
-                       class="category-grid-link {% if filters.category == c.slug %}active{% endif %}">
+                        class="category-grid-link {% if filters.category == c.slug %}active{% endif %}">
                         <span class="text-truncate">{{ c.name }}</span>
-                        {% if c.get('product_count') %}<small class="text-muted tabular-nums">{{ c.product_count }}</small>{% endif %}
+                        {% if c.get('product_count') %}<small class="text-muted tabular-nums">{{ c.product_count
+                            }}</small>{% endif %}
                     </a>
                 </div>
                 {% endfor %}
@@ -163,10 +175,8 @@
 <!-- Mobile Filter / Sort Sticky Action Row -->
 <div class="d-flex d-lg-none align-items-center gap-2 mb-2">
     <button class="btn btn-outline-dark touch-btn flex-grow-1 d-flex align-items-center justify-content-center gap-2"
-            type="button"
-            data-bs-toggle="offcanvas"
-            data-bs-target="#mobileFilterDrawer"
-            aria-controls="mobileFilterDrawer">
+        type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileFilterDrawer"
+        aria-controls="mobileFilterDrawer">
         <i class="bi bi-sliders text-danger"></i>
         <span>Bộ lọc</span>
         {% if active_filter_count > 0 %}
@@ -183,15 +193,16 @@
         <input type="hidden" name="price_range" value="{{ filters.price_range }}">
         {% if filters.get('has_video') %}<input type="hidden" name="has_video" value="1">{% endif %}
         <select name="sort" class="form-select touch-input" aria-label="Sắp xếp sản phẩm" onchange="this.form.submit()">
-            <option value="newest" {% if filters.sort == 'newest' %}selected{% endif %}>Mới cập nhật</option>
-            <option value="price_asc" {% if filters.sort == 'price_asc' %}selected{% endif %}>Giá thấp → cao</option>
-            <option value="price_desc" {% if filters.sort == 'price_desc' %}selected{% endif %}>Giá cao → thấp</option>
+            <option value="newest" {% if filters.sort=='newest' %}selected{% endif %}>Mới cập nhật</option>
+            <option value="price_asc" {% if filters.sort=='price_asc' %}selected{% endif %}>Giá thấp → cao</option>
+            <option value="price_desc" {% if filters.sort=='price_desc' %}selected{% endif %}>Giá cao → thấp</option>
         </select>
     </form>
 </div>
 
 <!-- Mobile Filter Drawer -->
-<div class="offcanvas offcanvas-start d-lg-none" tabindex="-1" id="mobileFilterDrawer" aria-labelledby="mobileFilterDrawerLabel">
+<div class="offcanvas offcanvas-start d-lg-none" tabindex="-1" id="mobileFilterDrawer"
+    aria-labelledby="mobileFilterDrawerLabel">
     <div class="offcanvas-header border-bottom">
         <h2 class="h6 fw-bold mb-0" id="mobileFilterDrawerLabel">
             <i class="bi bi-sliders text-danger me-2"></i>Bộ lọc kỹ thuật
@@ -220,42 +231,50 @@
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 px-1">
             <div class="small text-muted">
                 <strong class="text-dark tabular-nums">{{ pagination.total }}</strong> thiết bị
-                {% if products %}· Trang <strong class="tabular-nums">{{ pagination.page }}</strong>/{{ pagination.total_pages }}{% endif %}
+                {% if products %}· Trang <strong class="tabular-nums">{{ pagination.page }}</strong>/{{
+                pagination.total_pages }}{% endif %}
             </div>
             {% if active_filter_count > 0 %}
             <div class="active-filter-chips">
                 {% if filters.q %}
-                <a class="filter-chip" href="{{ url_for('shop.product_list', category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), has_video=('1' if filters.get('has_video') else ''), price_range=filters.price_range, sort=filters.sort) }}">
+                <a class="filter-chip"
+                    href="{{ url_for('shop.product_list', category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), has_video=('1' if filters.get('has_video') else ''), price_range=filters.price_range, sort=filters.sort) }}">
                     "{{ filters.q }}" <i class="bi bi-x-lg"></i>
                 </a>
                 {% endif %}
                 {% if filters.category %}
-                <a class="filter-chip" href="{{ url_for('shop.product_list', q=filters.q, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), has_video=('1' if filters.get('has_video') else ''), price_range=filters.price_range, sort=filters.sort) }}">
+                <a class="filter-chip"
+                    href="{{ url_for('shop.product_list', q=filters.q, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), has_video=('1' if filters.get('has_video') else ''), price_range=filters.price_range, sort=filters.sort) }}">
                     {{ filters.category }} <i class="bi bi-x-lg"></i>
                 </a>
                 {% endif %}
                 {% if filters.brand %}
-                <a class="filter-chip" href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, mount=filters.mount, origin=filters.get('origin', ''), has_video=('1' if filters.get('has_video') else ''), price_range=filters.price_range, sort=filters.sort) }}">
+                <a class="filter-chip"
+                    href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, mount=filters.mount, origin=filters.get('origin', ''), has_video=('1' if filters.get('has_video') else ''), price_range=filters.price_range, sort=filters.sort) }}">
                     {{ filters.brand }} <i class="bi bi-x-lg"></i>
                 </a>
                 {% endif %}
                 {% if filters.mount %}
-                <a class="filter-chip" href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, brand=filters.brand, origin=filters.get('origin', ''), has_video=('1' if filters.get('has_video') else ''), price_range=filters.price_range, sort=filters.sort) }}">
+                <a class="filter-chip"
+                    href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, brand=filters.brand, origin=filters.get('origin', ''), has_video=('1' if filters.get('has_video') else ''), price_range=filters.price_range, sort=filters.sort) }}">
                     Ngàm {{ filters.mount }} <i class="bi bi-x-lg"></i>
                 </a>
                 {% endif %}
                 {% if filters.get('origin') %}
-                <a class="filter-chip" href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, has_video=('1' if filters.get('has_video') else ''), price_range=filters.price_range, sort=filters.sort) }}">
+                <a class="filter-chip"
+                    href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, has_video=('1' if filters.get('has_video') else ''), price_range=filters.price_range, sort=filters.sort) }}">
                     {{ filters.get('origin') }} <i class="bi bi-x-lg"></i>
                 </a>
                 {% endif %}
                 {% if filters.get('has_video') %}
-                <a class="filter-chip" href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), price_range=filters.price_range, sort=filters.sort) }}">
+                <a class="filter-chip"
+                    href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), price_range=filters.price_range, sort=filters.sort) }}">
                     Video <i class="bi bi-x-lg"></i>
                 </a>
                 {% endif %}
                 {% if filters.price_range %}
-                <a class="filter-chip" href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), has_video=('1' if filters.get('has_video') else ''), sort=filters.sort) }}">
+                <a class="filter-chip"
+                    href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), has_video=('1' if filters.get('has_video') else ''), sort=filters.sort) }}">
                     {{ filters.price_range }} <i class="bi bi-x-lg"></i>
                 </a>
                 {% endif %}
@@ -278,7 +297,8 @@
                                 <span class="sc-badge sc-badge-amber">Cũ {{ p.condition_percent }}%</span>
                                 {% endif %}
                                 {% if p.get('video_url') %}
-                                <span class="sc-badge sc-badge-dark" title="Có video review"><i class="bi bi-play-fill"></i></span>
+                                <span class="sc-badge sc-badge-dark" title="Có video review"><i
+                                        class="bi bi-play-fill"></i></span>
                                 {% endif %}
                             </div>
 
@@ -296,7 +316,8 @@
                             onerror="this.style.display='none';">
                         {% else %}
                         <div class="text-center text-secondary">
-                            <i class="bi {% if p.product_type == 'lens' %}bi-bullseye{% elif p.product_type == 'drone' %}bi-airplane{% else %}bi-camera-fill{% endif %}" style="font-size: 2.8rem; opacity: 0.45;"></i>
+                            <i class="bi {% if p.product_type == 'lens' %}bi-bullseye{% elif p.product_type == 'drone' %}bi-airplane{% else %}bi-camera-fill{% endif %}"
+                                style="font-size: 2.8rem; opacity: 0.45;"></i>
                             <div class="small fw-semibold mt-1 opacity-75">{{ p.brand_name }}</div>
                         </div>
                         {% endif %}
@@ -332,7 +353,8 @@
 
                             <div class="d-flex gap-1 gap-md-2">
                                 {% if p.get('is_contact_only') or p.price == 0 %}
-                                <a href="{{ url_for('shop.product_detail', product_id=p.id) }}" class="btn btn-outline-dark card-cta-btn flex-grow-1">
+                                <a href="{{ url_for('shop.product_detail', product_id=p.id) }}"
+                                    class="btn btn-outline-dark card-cta-btn flex-grow-1">
                                     Chi tiết
                                 </a>
                                 {% elif p.stock > 0 %}
@@ -344,12 +366,14 @@
                                     </button>
                                 </form>
                                 {% else %}
-                                <button type="button" class="btn btn-secondary card-cta-btn flex-grow-1" disabled>Hết hàng</button>
+                                <button type="button" class="btn btn-secondary card-cta-btn flex-grow-1" disabled>Hết
+                                    hàng</button>
                                 {% endif %}
 
                                 <form method="POST" action="{{ url_for('shop.toggle_compare', product_id=p.id) }}">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn btn-outline-secondary card-compare-btn" title="Thêm vào so sánh" aria-label="So sánh {{ p.name }}">
+                                    <button type="submit" class="btn btn-outline-secondary card-compare-btn"
+                                        title="Thêm vào so sánh" aria-label="So sánh {{ p.name }}">
                                         <i class="bi bi-arrow-left-right"></i>
                                     </button>
                                 </form>
