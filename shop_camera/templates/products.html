@@ -96,8 +96,8 @@
                     <select id="filter-origin" name="origin" class="form-select form-select-sm">
                         <option value="">Tất cả nguồn</option>
                         <option value="official_new" {% if filters.get('origin') == 'official_new' %}selected{% endif %}>Chính hãng Mới (Test 15 ngày)</option>
-                        <option value="used_official" {% if filters.get('origin') == 'used_official' %}selected{% endif %}>Chính hãng Cũ (Test 30 ngày)</option>
-                        <option value="imported" {% if filters.get('origin') == 'imported' %}selected{% endif %}>Nhập khẩu / Xách tay</option>
+                        <option value="imported_new" {% if filters.get('origin') == 'imported_new' %}selected{% endif %}>Nhập khẩu / Xách tay Mới</option>
+                        <option value="used" {% if filters.get('origin') == 'used' %}selected{% endif %}>Máy Cũ Kiểm định (Test 30 ngày)</option>
                     </select>
                 </div>
 
@@ -176,7 +176,7 @@
                 <article class="product-card-retail">
                     <a href="{{ url_for('shop.product_detail', product_id=p.id) }}" class="product-card-media text-decoration-none">
                         <div class="product-card-badges">
-                            {% if p.condition == 'NEW' %}
+                            {% if p.condition|lower == 'new' %}
                             <span class="sc-badge sc-badge-green">Mới 100%</span>
                             {% else %}
                             <span class="sc-badge sc-badge-amber">Cũ {{ p.condition_percent }}%</span>
@@ -204,8 +204,8 @@
                         <div class="d-flex justify-content-between align-items-center small text-muted mb-1">
                             <span class="fw-semibold">{{ p.brand_name }}</span>
                             <span>
-                                {% if p.get('origin_type') == 'imported' %}Nhập khẩu
-                                {% elif p.get('origin_type') == 'used_official' %}Cũ kiểm định
+                                {% if p.get('origin_type') == 'imported_new' %}Nhập khẩu
+                                {% elif p.get('origin_type') == 'used' or p.condition|lower == 'used' %}Cũ kiểm định
                                 {% else %}Chính hãng{% endif %}
                             </span>
                         </div>

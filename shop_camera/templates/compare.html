@@ -41,7 +41,7 @@
             <tr>
                 <th scope="row" class="text-muted">Tình trạng</th>
                 {% for p in products %}
-                <td>{{ 'Mới 100%' if p.condition == 'NEW' else 'Cũ ' ~ p.condition_percent ~ '%' }}</td>
+                <td>{{ 'Mới 100%' if p.condition|lower == 'new' else 'Cũ ' ~ p.condition_percent ~ '%' }}</td>
                 {% endfor %}
             </tr>
             <tr>

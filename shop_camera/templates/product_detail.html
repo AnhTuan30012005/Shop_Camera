@@ -53,7 +53,7 @@
                     <i class="bi bi-shield-fill-check text-success mt-1"></i>
                     <div>
                         <strong>Chính sách Bao test {{ product.get('test_days', 15) }} ngày</strong> · Bảo hành {{ product.warranty_months }} tháng
-                        {% if product.condition == 'USED' %}
+                        {% if product.condition|lower == 'used' %}
                         <div class="text-muted">Cam kết kiểm định 100k–200k shot &amp; cảm biến sạch trước khi xuất kho.</div>
                         {% endif %}
                     </div>
@@ -63,8 +63,8 @@
                     <div>
                         <span>Nguồn hàng:
                             <strong>
-                                {% if product.get('origin_type') == 'imported' %}Nhập khẩu / Xách tay
-                                {% elif product.get('origin_type') == 'used_official' %}Chính hãng Cũ Kiểm định
+                                {% if product.get('origin_type') == 'imported_new' %}Nhập khẩu / Xách tay Mới
+                                {% elif product.get('origin_type') == 'used' or product.condition|lower == 'used' %}Chính hãng Cũ Kiểm định
                                 {% else %}Chính hãng Việt Nam{% endif %}
                             </strong>
                         </span>
@@ -78,7 +78,7 @@
             <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
                 <span class="sc-badge sc-badge-muted">{{ product.category_name }}</span>
                 <span class="sc-badge sc-badge-blue">{{ product.brand_name }}</span>
-                {% if product.condition == 'NEW' %}
+                {% if product.condition|lower == 'new' %}
                 <span class="sc-badge sc-badge-green">Mới 100%</span>
                 {% else %}
                 <span class="sc-badge sc-badge-amber">Máy cũ {{ product.condition_percent }}%</span>
@@ -141,7 +141,16 @@
                 <div class="gift-alert-body">
                     <ul class="mb-0 ps-3 d-grid gap-1">
                         {% for g in gifts %}
-                        <li>{{ g }}</li>
+                        <li>
+                            {% if g is mapping %}
+                                {{ g.title }}
+                                {% if g.get('value') and g.value > 0 %}
+                                <span class="text-danger fw-semibold">(Trị giá {{ g.value | vnd }})</span>
+                                {% endif %}
+                            {% else %}
+                                {{ g }}
+                            {% endif %}
+                        </li>
                         {% endfor %}
                     </ul>
                 </div>
