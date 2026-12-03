@@ -3,51 +3,58 @@
 {% block title %}Đơn hàng {{ order.order_code }} · Shop_Camera{% endblock %}
 
 {% block content %}
-<div class="card border-0 shadow-sm p-4 mb-4">
+<div class="sc-card p-4 mb-4">
     <div class="text-center mb-4">
-        <i class="bi bi-check-circle-fill text-success" style="font-size: 3.5rem;"></i>
-        <h3 class="fw-bold mt-2">Đơn hàng {{ order.order_code }}</h3>
-        <span class="badge bg-primary fs-6">{{ order.status }}</span>
+        <i class="bi bi-check-circle-fill text-success" style="font-size: 3.2rem;"></i>
+        <h1 class="h3 fw-bold mt-2 mb-1">Đơn hàng {{ order.order_code }}</h1>
+        <span class="sc-badge sc-badge-blue">{{ order.status }}</span>
     </div>
 
-    <div class="row g-3 mb-4 bg-light p-3 rounded-3">
+    <div class="row g-3 mb-4 bg-light p-3 rounded-3 border">
         <div class="col-md-4"><small class="text-muted d-block">Khách hàng</small><strong>{{ order.customer_name }}</strong> ({{ order.phone }})</div>
         <div class="col-md-4"><small class="text-muted d-block">Nhận hàng</small><strong>{{ 'Nhận tại cửa hàng' if order.delivery_method == 'pickup' else 'Giao hàng tận nơi' }}</strong></div>
         <div class="col-md-4"><small class="text-muted d-block">Địa chỉ</small><span>{{ order.shipping_address }}</span></div>
     </div>
 
-    <table class="table align-middle">
-        <thead class="table-light">
-            <tr>
-                <th>Sản phẩm</th>
-                <th>Mã Serial dự kiến</th>
-                <th class="text-end">Đơn giá đóng băng</th>
-                <th class="text-center">SL</th>
-                <th class="text-end">Thành tiền</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for item in items %}
-            <tr>
-                <td class="fw-semibold">{{ item.product_name_snapshot }}</td>
-                <td><code>{{ item.serial_snapshot or 'Đang cấp' }}</code></td>
-                <td class="text-end">{{ item.unit_price | vnd }}</td>
-                <td class="text-center">{{ item.quantity }}</td>
-                <td class="text-end fw-bold text-danger">{{ (item.unit_price * item.quantity) | vnd }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-        <tfoot class="table-light">
-            <tr>
-                <td colspan="4" class="text-end fw-bold">Tổng thanh toán (gồm ship {{ order.shipping_fee | vnd }}):</td>
-                <td class="text-end fw-bold text-danger fs-5">{{ order.total_amount | vnd }}</td>
-            </tr>
-        </tfoot>
-    </table>
+    <div class="table-scroll-region mb-4" role="region" tabindex="0" aria-label="Chi tiết sản phẩm trong đơn hàng">
+        <table class="table align-middle small">
+            <thead class="table-light">
+                <tr>
+                    <th>Sản phẩm</th>
+                    <th>Mã Serial dự kiến</th>
+                    <th class="text-end">Đơn giá đóng băng</th>
+                    <th class="text-center">SL</th>
+                    <th class="text-end">Thành tiền</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in items %}
+                <tr>
+                    <td>
+                        <div class="fw-semibold">{{ item.product_name_snapshot }}</div>
+                        {% if item.get('variant_label_snapshot') %}
+                        <small class="text-muted">Phiên bản: {{ item.variant_label_snapshot }}</small>
+                        {% endif %}
+                    </td>
+                    <td><code>{{ item.serial_snapshot or 'Đang cấp phát Serial' }}</code></td>
+                    <td class="text-end tabular-nums">{{ item.unit_price | vnd }}</td>
+                    <td class="text-center tabular-nums">{{ item.quantity }}</td>
+                    <td class="text-end retail-price">{{ (item.unit_price * item.quantity) | vnd }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot class="table-light">
+                <tr>
+                    <td colspan="4" class="text-end fw-bold">Tổng thanh toán (gồm phí ship {{ order.shipping_fee | vnd }}):</td>
+                    <td class="text-end retail-price fs-5">{{ order.total_amount | vnd }}</td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
 
-    <div class="mt-3 text-center">
-        <a href="{{ url_for('shop.product_list') }}" class="btn btn-primary">Tiếp tục mua sắm</a>
-        <a href="{{ url_for('shop.warranty_lookup') }}" class="btn btn-outline-dark">Tra cứu Bảo hành</a>
+    <div class="d-flex flex-wrap justify-content-center gap-2">
+        <a href="{{ url_for('shop.product_list') }}" class="btn btn-retail">Tiếp tục mua sắm</a>
+        <a href="{{ url_for('shop.warranty_lookup', q=order.order_code) }}" class="btn btn-outline-dark">Tra cứu Bảo hành</a>
     </div>
 </div>
 {% endblock %}

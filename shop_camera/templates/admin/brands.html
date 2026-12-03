@@ -1,44 +1,56 @@
 {% extends "admin_base.html" %}
 
-{% block title %}Quản lý Hãng sản xuất · Shop_Camera{% endblock %}
+{% block title %}Quản lý Thương hiệu · Shop_Camera{% endblock %}
 
 {% block content %}
-<h3 class="fw-bold mb-4">Quản lý Hãng sản xuất</h3>
+<h1 class="h4 fw-bold mb-3"><i class="bi bi-tags text-danger me-2"></i>Quản lý Thương hiệu ({{ brands|length }})</h1>
+
 <div class="row g-4">
+    <div class="col-lg-4">
+        <div class="sc-card p-3">
+            <h2 class="h6 fw-bold mb-3">Thêm thương hiệu mới</h2>
+            <form method="POST" class="d-grid gap-2">
+                {{ form.hidden_tag() }}
+                <div>
+                    <label class="form-label small fw-semibold">{{ form.name.label.text }}</label>
+                    {{ form.name(class="form-control form-control-sm", required=True) }}
+                </div>
+                <div>
+                    <label class="form-label small fw-semibold">{{ form.country.label.text }}</label>
+                    {{ form.country(class="form-control form-control-sm") }}
+                </div>
+                <div>
+                    <label class="form-label small fw-semibold">{{ form.description.label.text }}</label>
+                    {{ form.description(class="form-control form-control-sm", rows=2) }}
+                </div>
+                <button type="submit" class="btn btn-retail btn-sm">Lưu thương hiệu</button>
+            </form>
+        </div>
+    </div>
+
     <div class="col-lg-8">
-        <div class="card border-0 shadow-sm">
-            <table class="table table-hover align-middle mb-0">
+        <div class="table-scroll-region" role="region" tabindex="0" aria-label="Danh sách thương hiệu">
+            <table class="table table-hover align-middle small">
                 <thead class="table-light">
-                    <tr><th>Tên hãng</th><th>Quốc gia</th><th class="text-center">Số SP</th><th class="text-end">Thao tác</th></tr>
+                    <tr><th>Tên hãng</th><th>Slug</th><th>Quốc gia</th><th class="text-end">Thao tác</th></tr>
                 </thead>
                 <tbody>
                     {% for b in brands %}
                     <tr>
                         <td class="fw-bold">{{ b.name }}</td>
-                        <td>{{ b.country }}</td>
-                        <td class="text-center"><span class="badge bg-primary">{{ b.product_count }}</span></td>
+                        <td><code>{{ b.slug }}</code></td>
+                        <td>{{ b.country or '—' }}</td>
                         <td class="text-end">
-                            <form method="POST" action="{{ url_for('admin.remove_brand', brand_id=b.id) }}" class="d-inline">
+                            <form method="POST" action="{{ url_for('admin.remove_brand', brand_id=b.id) }}" class="d-inline"
+                                  onsubmit="return confirm('Xóa thương hiệu {{ b.name }}?');">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <button type="submit" class="btn btn-sm btn-outline-danger" {% if b.product_count > 0 %}disabled title="Đang có sản phẩm"{% endif %}>Xóa</button>
+                                <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
                             </form>
                         </td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
-        </div>
-    </div>
-    <div class="col-lg-4">
-        <div class="card border-0 shadow-sm p-3">
-            <h6 class="fw-bold mb-3">Thêm hãng mới</h6>
-            <form method="POST">
-                {{ form.hidden_tag() }}
-                <div class="mb-2"><label class="form-label small fw-bold">Tên hãng</label>{{ form.name(class="form-control") }}</div>
-                <div class="mb-2"><label class="form-label small fw-bold">Quốc gia</label>{{ form.country(class="form-control") }}</div>
-                <div class="mb-3"><label class="form-label small fw-bold">Mô tả</label>{{ form.description(class="form-control", rows="2") }}</div>
-                <button type="submit" class="btn btn-success w-100">+ Thêm hãng</button>
-            </form>
         </div>
     </div>
 </div>

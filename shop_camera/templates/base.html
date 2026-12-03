@@ -3,140 +3,259 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Shop_Camera · Hệ thống Máy ảnh & Ống kính Chuyên nghiệp{% endblock %}</title>
+    <title>{% block title %}Shop_Camera · Hệ thống Thiết bị Nhiếp ảnh Chính hãng &amp; Cũ Kiểm định{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-    <style>
-        :root {
-            --cam-dark: #0f172a;
-            --cam-accent: #f59e0b;
-            --cam-blue: #0284c7;
-            --cam-bg: #f8fafc;
-        }
-        body {
-            background-color: var(--cam-bg);
-            color: #1e293b;
-            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-        }
-        .navbar-cam {
-            background-color: var(--cam-dark);
-            border-bottom: 2px solid #1e293b;
-        }
-        .navbar-cam .nav-link {
-            color: #cbd5e1;
-            font-weight: 500;
-        }
-        .navbar-cam .nav-link:hover, .navbar-cam .nav-link.active {
-            color: #ffffff;
-        }
-        .card-product {
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            transition: transform 0.2s, box-shadow 0.2s;
-            background: #ffffff;
-        }
-        .card-product:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 12px 24px rgba(15, 23, 42, 0.08);
-        }
-        .product-thumb {
-            height: 210px;
-            object-fit: cover;
-            border-top-left-radius: 12px;
-            border-top-right-radius: 12px;
-            background: #f1f5f9;
-        }
-        .line-clamp-2 {
-            display: -webkit-box;
-            -webkit-line-clamp: 2;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-        }
-        .footer-cam {
-            margin-top: auto;
-            background: #0f172a;
-            color: #94a3b8;
-            padding: 1.75rem 0;
-        }
-    </style>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="{{ url_for('static', filename='css/storefront.css') }}" rel="stylesheet">
     {% block styles %}{% endblock %}
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg navbar-dark navbar-cam sticky-top shadow-sm">
-        <div class="container">
-            <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="{{ url_for('shop.product_list') }}">
-                <i class="bi bi-camera-fill text-warning fs-4"></i>
-                <span>Shop_Camera</span>
-            </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="mainNav">
-                <ul class="navbar-nav me-auto mb-2 mb-lg-0 ms-lg-3">
-                    <li class="nav-item">
-                        <a class="nav-link {% if request.endpoint == 'shop.product_list' %}active{% endif %}" href="{{ url_for('shop.product_list') }}">
-                            Thiết bị
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {% if request.endpoint == 'shop.compare_page' %}active{% endif %}" href="{{ url_for('shop.compare_page') }}">
-                            So sánh
-                            {% if compare_count > 0 %}
-                            <span class="badge bg-info text-dark rounded-pill ms-1">{{ compare_count }}</span>
-                            {% endif %}
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {% if request.endpoint == 'shop.warranty_lookup' %}active{% endif %}" href="{{ url_for('shop.warranty_lookup') }}">
-                            Tra cứu Bảo hành
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {% if request.endpoint == 'api.swagger_ui' %}active{% endif %}" href="{{ url_for('api.swagger_ui') }}">
-                            REST API Docs
-                        </a>
-                    </li>
-                </ul>
-                <div class="d-flex align-items-center gap-2">
-                    <a href="{{ url_for('shop.view_cart') }}" class="btn btn-outline-warning btn-sm fw-semibold d-flex align-items-center gap-2">
-                        <i class="bi bi-cart3"></i>
-                        <span>Giỏ hàng</span>
-                        <span class="badge bg-warning text-dark rounded-pill">{{ cart_count }}</span>
-                    </a>
-                    <a href="{{ url_for('admin.dashboard') }}" class="btn btn-primary btn-sm fw-semibold">
-                        <i class="bi bi-shield-lock me-1"></i>Quản trị
-                    </a>
-                </div>
+
+<div class="retail-trust-bar">
+    <div class="container">
+        <div class="trust-items">
+            <div class="d-flex flex-wrap gap-3 align-items-center">
+                <span><i class="bi bi-shield-check text-warning me-1"></i>Đổi lỗi <strong>15–30 ngày</strong> · Bảo hành 6–24 tháng</span>
+                <span class="d-none d-md-inline"><i class="bi bi-upc-scan text-warning me-1"></i>Kiểm định Serial &amp; Shutter Count</span>
+                <span class="d-none d-lg-inline"><i class="bi bi-stars text-warning me-1"></i>Miễn phí vệ sinh cảm biến định kỳ</span>
+            </div>
+            <div class="d-flex align-items-center gap-3">
+                <a href="{{ url_for('api.swagger_ui') }}" class="text-decoration-none text-light opacity-75">
+                    <i class="bi bi-braces me-1"></i>REST API v1
+                </a>
+                <span><i class="bi bi-telephone me-1"></i>Hotline: <strong>1900 6868</strong></span>
             </div>
         </div>
-    </nav>
+    </div>
+</div>
 
-    <main class="container py-4 flex-grow-1">
-        {% with messages = get_flashed_messages(with_categories=true) %}
-            {% if messages %}
-                {% for category, message in messages %}
-                <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm" role="alert">
-                    {{ message }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-                </div>
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
+<header class="retail-header py-2">
+    <div class="container">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 gap-lg-3">
+            <a class="retail-brand" href="{{ url_for('shop.product_list') }}"
+               {% if request.endpoint == 'shop.product_list' %}aria-current="page"{% endif %}>
+                <span class="retail-brand-mark"><i class="bi bi-camera-fill"></i></span>
+                <span>Shop_Camera</span>
+            </a>
 
-        {% block content %}{% endblock %}
-    </main>
+            <div class="retail-search-wrap" id="instant-search-root">
+                <form action="{{ url_for('shop.product_list') }}" method="GET" role="search" autocomplete="off">
+                    <input
+                        id="header-search-input"
+                        type="search"
+                        name="q"
+                        class="retail-search-input"
+                        placeholder="Tìm Sony A7M4, Canon R50 V, Laowa, ngàm E/RF/Z..."
+                        value="{{ request.args.get('q', '') }}"
+                        aria-label="Tìm kiếm máy ảnh, ống kính, phụ kiện"
+                        aria-controls="instant-search-results"
+                        aria-expanded="false">
+                    <button type="submit" class="retail-search-btn" aria-label="Tìm kiếm">
+                        <i class="bi bi-search"></i>
+                    </button>
+                </form>
+                <div id="instant-search-results" class="instant-search-dropdown" role="listbox" hidden></div>
+            </div>
 
-    <footer class="footer-cam">
-        <div class="container text-center">
-            <div class="fw-bold text-white mb-1">📷 Shop_Camera · Cửa hàng Máy ảnh, Ống kính & Phụ kiện Chính hãng / Used</div>
-            <small>Python Flask + PostgreSQL (`psycopg`) · MIT License · Đồ án Phần mềm Mã nguồn mở</small>
+            <nav class="header-nav-links" aria-label="Điều hướng cửa hàng">
+                <a class="header-action-pill"
+                   href="{{ url_for('shop.product_list') }}"
+                   {% if request.endpoint in ('shop.product_list', 'shop.product_detail') %}aria-current="page"{% endif %}>
+                    <i class="bi bi-grid"></i>
+                    <span class="d-none d-xl-inline">Sản phẩm</span>
+                </a>
+                <a class="header-action-pill"
+                   href="{{ url_for('shop.compare_page') }}"
+                   {% if request.endpoint == 'shop.compare_page' %}aria-current="page"{% endif %}>
+                    <i class="bi bi-columns-gap"></i>
+                    <span class="d-none d-sm-inline">So sánh</span>
+                    {% if compare_count > 0 %}
+                    <span class="header-count-badge">{{ compare_count }}</span>
+                    {% endif %}
+                </a>
+                <a class="header-action-pill"
+                   href="{{ url_for('shop.warranty_lookup') }}"
+                   {% if request.endpoint == 'shop.warranty_lookup' %}aria-current="page"{% endif %}>
+                    <i class="bi bi-patch-check"></i>
+                    <span class="d-none d-sm-inline">Bảo hành · RMA</span>
+                </a>
+                <a class="header-action-pill"
+                   href="{{ url_for('shop.view_cart') }}"
+                   {% if request.endpoint in ('shop.view_cart', 'shop.checkout') %}aria-current="page"{% endif %}>
+                    <i class="bi bi-bag-check"></i>
+                    <span>Giỏ hàng</span>
+                    {% if cart_count > 0 %}
+                    <span class="header-count-badge">{{ cart_count }}</span>
+                    {% endif %}
+                </a>
+                <a class="header-action-pill"
+                   href="{{ url_for('admin.dashboard') if admin_user else url_for('admin.login') }}">
+                    <i class="bi bi-shield-lock"></i>
+                    <span class="d-none d-md-inline">{{ 'Quản trị' if admin_user else 'Admin' }}</span>
+                </a>
+            </nav>
         </div>
-    </footer>
+    </div>
+</header>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    {% block scripts %}{% endblock %}
+<main class="container py-4 flex-grow-1">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+        <div class="mb-3" aria-live="polite">
+            {% for cat, msg in messages %}
+            <div class="alert alert-{{ cat }} alert-dismissible fade show shadow-sm border-0 mb-2" role="alert">
+                <div class="d-flex align-items-center gap-2">
+                    <i class="bi {% if cat == 'success' %}bi-check-circle-fill{% elif cat == 'danger' %}bi-exclamation-triangle-fill{% else %}bi-info-circle-fill{% endif %}"></i>
+                    <span>{{ msg }}</span>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng thông báo"></button>
+            </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+</main>
+
+<footer class="retail-footer py-4">
+    <div class="container">
+        <div class="row g-4 align-items-start">
+            <div class="col-md-5">
+                <div class="d-flex align-items-center gap-2 text-white fw-bold mb-2">
+                    <i class="bi bi-camera-fill text-danger"></i>
+                    <span>Shop_Camera · Precision Retail Optics Studio</span>
+                </div>
+                <p class="small mb-2">
+                    Chuyên máy ảnh Mirrorless/DSLR, ống kính đa ngàm, gimbal &amp; phụ kiện nhiếp ảnh chính hãng.
+                    Minh bạch Serial Number, kiểm định Shutter Count và bảo hành điện tử.
+                </p>
+                <div class="small text-secondary">
+                    Flask SSR + Jinja2 · Raw SQL PostgreSQL (`psycopg` v3) · REST API v1
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <div class="text-white fw-semibold small mb-2">Dịch vụ &amp; Cam kết</div>
+                <ul class="list-unstyled small mb-0 d-grid gap-1">
+                    <li><a href="{{ url_for('shop.product_list') }}" class="text-decoration-none text-secondary">Danh mục Máy ảnh &amp; Lens</a></li>
+                    <li><a href="{{ url_for('shop.compare_page') }}" class="text-decoration-none text-secondary">So sánh thông số thiết bị</a></li>
+                    <li><a href="{{ url_for('shop.warranty_lookup') }}" class="text-decoration-none text-secondary">Tra cứu Bảo hành &amp; Đặt lịch RMA</a></li>
+                </ul>
+            </div>
+            <div class="col-6 col-md-4">
+                <div class="text-white fw-semibold small mb-2">Kiến trúc &amp; Học phần PMMNM</div>
+                <ul class="list-unstyled small mb-0 d-grid gap-1">
+                    <li><a href="{{ url_for('api.swagger_ui') }}" class="text-decoration-none text-secondary">Tài liệu OpenAPI / Swagger UI</a></li>
+                    <li><a href="{{ url_for('api.api_health') }}" class="text-decoration-none text-secondary">API Health Check JSON</a></li>
+                    <li><a href="{{ url_for('admin.login') }}" class="text-decoration-none text-secondary">Cổng Quản trị Kho Serial</a></li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+(function () {
+    const input = document.getElementById("header-search-input");
+    const box = document.getElementById("instant-search-results");
+    const root = document.getElementById("instant-search-root");
+    if (!input || !box || !root) return;
+
+    const instantUrl = "{{ url_for('api.api_instant_search') }}";
+    const detailBaseUrl = "{{ url_for('shop.product_detail', product_id=0) }}".replace(/0$/, "");
+    let timer = null;
+    let controller = null;
+
+    function formatVnd(n) {
+        return new Intl.NumberFormat("vi-VN").format(n) + "đ";
+    }
+
+    function hideResults() {
+        box.hidden = true;
+        input.setAttribute("aria-expanded", "false");
+    }
+
+    function renderItems(items) {
+        box.replaceChildren();
+        if (!items || !items.length) {
+            const empty = document.createElement("div");
+            empty.className = "p-3 small text-muted text-center";
+            empty.textContent = "Không tìm thấy sản phẩm khớp từ khóa.";
+            box.appendChild(empty);
+        } else {
+            items.forEach(function (item) {
+                const link = document.createElement("a");
+                link.className = "instant-search-item";
+                link.href = detailBaseUrl + String(item.id);
+                link.setAttribute("role", "option");
+
+                const iconWrap = document.createElement("div");
+                iconWrap.className = "instant-search-thumb d-flex align-items-center justify-content-center text-secondary";
+                const icon = document.createElement("i");
+                icon.className = "bi bi-camera fs-5";
+                iconWrap.appendChild(icon);
+
+                const body = document.createElement("div");
+                body.className = "flex-grow-1 min-w-0";
+
+                const title = document.createElement("div");
+                title.className = "fw-semibold text-truncate small";
+                title.textContent = item.name;
+
+                const meta = document.createElement("div");
+                meta.className = "text-muted";
+                meta.style.fontSize = "0.75rem";
+                meta.textContent = [item.brand_name, item.mount_type !== "NONE" ? "Ngàm " + item.mount_type : "", item.sku].filter(Boolean).join(" · ");
+
+                body.appendChild(title);
+                body.appendChild(meta);
+
+                const price = document.createElement("div");
+                price.className = "retail-price small text-nowrap";
+                price.textContent = item.is_contact_only ? "Liên hệ" : formatVnd(item.price || 0);
+
+                link.appendChild(iconWrap);
+                link.appendChild(body);
+                link.appendChild(price);
+                box.appendChild(link);
+            });
+        }
+        box.hidden = false;
+        input.setAttribute("aria-expanded", "true");
+    }
+
+    input.addEventListener("input", function () {
+        const q = input.value.trim();
+        clearTimeout(timer);
+        if (q.length < 2) {
+            hideResults();
+            return;
+        }
+        timer = setTimeout(function () {
+            if (controller) controller.abort();
+            controller = new AbortController();
+            fetch(instantUrl + "?q=" + encodeURIComponent(q), { signal: controller.signal })
+                .then(function (res) { return res.ok ? res.json() : { items: [] }; })
+                .then(function (data) { renderItems(data.items || []); })
+                .catch(function (err) {
+                    if (err && err.name !== "AbortError") hideResults();
+                });
+        }, 220);
+    });
+
+    input.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") hideResults();
+    });
+
+    document.addEventListener("click", function (e) {
+        if (!root.contains(e.target)) hideResults();
+    });
+})();
+</script>
+{% block scripts %}{% endblock %}
 </body>
 </html>

@@ -1,88 +1,97 @@
 {% extends "admin_base.html" %}
 
-{% block title %}Phiếu Sửa chữa / Bảo hành RMA · Shop_Camera{% endblock %}
+{% block title %}Quản lý Phiếu RMA &amp; Sửa chữa · Shop_Camera{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
-        <h3 class="fw-bold mb-1">Tiếp nhận Sửa chữa & Bảo hành (RMA)</h3>
-        <p class="text-muted mb-0">Quản lý lịch vệ sinh cảm biến, bao test 15/30 ngày và sửa chữa dịch vụ</p>
+        <h1 class="h4 fw-bold mb-1"><i class="bi bi-tools text-danger me-2"></i>Quản lý Phiếu RMA &amp; Vệ sinh Máy ảnh ({{ total_all }})</h1>
+        <p class="small text-muted mb-0">Tiếp nhận máy, cập nhật shutter count, phụ kiện kèm theo và chi phí sửa chữa.</p>
     </div>
 </div>
 
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-white pt-3 pb-0 border-0 d-flex flex-wrap justify-content-between gap-2">
-        <ul class="nav nav-tabs card-header-tabs">
-            <li class="nav-item">
-                <a class="nav-link {% if status_tab == 'all' %}active fw-bold{% endif %}" href="{{ url_for('admin.tickets', status='all', q=q) }}">
-                    Tất cả ({{ total_all }})
-                </a>
-            </li>
-            {% for key, label in status_labels.items() %}
-            <li class="nav-item">
-                <a class="nav-link {% if status_tab == key %}active fw-bold{% endif %}" href="{{ url_for('admin.tickets', status=key, q=q) }}">
-                    {{ label }} ({{ status_counts.get(key, 0) }})
-                </a>
-            </li>
-            {% endfor %}
-        </ul>
-        <form method="GET" class="d-flex gap-1 mb-2">
-            <input type="hidden" name="status" value="{{ status_tab }}">
-            <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Mã RMA, Serial, SĐT...">
-            <button type="submit" class="btn btn-sm btn-secondary">Tìm</button>
-        </form>
-    </div>
-
-    <div class="p-3">
-        {% for t in tickets %}
-        <div class="border rounded-3 p-3 mb-3 bg-white">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                <div>
-                    <span class="fw-bold text-primary">{{ t.ticket_code }}</span> ·
-                    <strong>{{ t.device_name }}</strong>
-                    {% if t.serial_number %}<code>SN: {{ t.serial_number }}</code>{% endif %}
-                </div>
-                <span class="badge bg-dark">{{ t.status_label }}</span>
-            </div>
-            <div class="small text-muted mb-3">
-                Khách: <strong>{{ t.customer_name }}</strong> ({{ t.customer_phone }}) ·
-                Dịch vụ: <code>{{ t.service_type }}</code> ·
-                Tình trạng: {{ t.issue_description }}
-            </div>
-            <form method="POST" action="{{ url_for('admin.update_ticket', ticket_id=t.id) }}" class="row g-2 align-items-end">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <div class="col-md-2">
-                    <label class="form-label small fw-bold mb-1">Trạng thái</label>
-                    <select name="status" class="form-select form-select-sm">
-                        {% for k, lbl in status_labels.items() %}
-                        <option value="{{ k }}" {% if t.status == k %}selected{% endif %}>{{ lbl }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label small fw-bold mb-1">Số Shot</label>
-                    <input type="number" name="shutter_count" value="{{ t.shutter_count if t.shutter_count is not none else '' }}" class="form-control form-control-sm" min="0">
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label small fw-bold mb-1">Chi phí (đ)</label>
-                    <input type="number" name="estimated_cost" value="{{ t.estimated_cost or 0 }}" class="form-control form-control-sm" min="0">
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label small fw-bold mb-1">Phụ kiện bàn giao</label>
-                    <input type="text" name="received_accessories" value="{{ t.received_accessories or '' }}" class="form-control form-control-sm">
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label small fw-bold mb-1">Ghi chú KTV</label>
-                    <input type="text" name="admin_note" value="{{ t.admin_note or '' }}" class="form-control form-control-sm">
-                </div>
-                <div class="col-md-1">
-                    <button type="submit" class="btn btn-primary btn-sm w-100">Lưu</button>
-                </div>
-            </form>
-        </div>
-        {% else %}
-        <div class="text-center py-4 text-muted">Chưa có phiếu sửa chữa / bảo hành nào khớp điều kiện.</div>
+<div class="sc-card p-3 mb-3">
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <a href="{{ url_for('admin.tickets', q=q) }}" class="category-pill {% if not status_tab %}active{% endif %}">Tất cả ({{ total_all }})</a>
+        {% for key, label in status_labels.items() %}
+        <a href="{{ url_for('admin.tickets', status=key, q=q) }}" class="category-pill {% if status_tab == key %}active{% endif %}">
+            {{ label }} ({{ status_counts.get(key, 0) }})
+        </a>
         {% endfor %}
     </div>
+
+    <form method="GET" class="d-flex gap-2">
+        {% if status_tab %}<input type="hidden" name="status" value="{{ status_tab }}">{% endif %}
+        <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Tìm mã RMA, Serial, SĐT khách hàng...">
+        <button type="submit" class="btn btn-zinc btn-sm px-3">Tìm kiếm</button>
+    </form>
+</div>
+
+<div class="table-scroll-region" role="region" tabindex="0" aria-label="Danh sách phiếu kỹ thuật RMA">
+    <table class="table table-hover align-middle small">
+        <thead class="table-light">
+            <tr>
+                <th>Mã RMA</th>
+                <th>Khách hàng &amp; Thiết bị</th>
+                <th>Tình trạng &amp; Phụ kiện</th>
+                <th>Cập nhật xử lý kỹ thuật</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for t in tickets %}
+            <tr>
+                <td>
+                    <code class="fw-bold">{{ t.ticket_code }}</code>
+                    <div class="mt-1"><span class="sc-badge sc-badge-blue">{{ status_labels.get(t.status, t.status) }}</span></div>
+                </td>
+                <td>
+                    <div class="fw-bold">{{ t.customer_name }} ({{ t.customer_phone }})</div>
+                    <div>{{ t.device_name }}</div>
+                    {% if t.serial_number %}<small class="text-muted">SN: <code>{{ t.serial_number }}</code></small>{% endif %}
+                </td>
+                <td style="max-width: 260px;">
+                    <div class="fw-semibold">{{ t.service_type }}</div>
+                    <div class="text-muted">{{ t.issue_description }}</div>
+                    {% if t.received_accessories %}
+                    <small class="d-block text-dark">Phụ kiện: {{ t.received_accessories }}</small>
+                    {% endif %}
+                </td>
+                <td>
+                    <form method="POST" action="{{ url_for('admin.update_ticket', ticket_id=t.id) }}" class="row g-1 align-items-center">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="col-6 col-xl-3">
+                            <select name="status" class="form-select form-select-sm" aria-label="Trạng thái">
+                                {% for k, lbl in status_labels.items() %}
+                                <option value="{{ k }}" {% if t.status == k %}selected{% endif %}>{{ lbl }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-6 col-xl-2">
+                            <input type="number" name="estimated_cost" value="{{ t.estimated_cost or 0 }}" min="0"
+                                   class="form-control form-control-sm tabular-nums" placeholder="Phí (đ)" title="Chi phí dự kiến">
+                        </div>
+                        <div class="col-6 col-xl-2">
+                            <input type="number" name="shutter_count" value="{{ t.shutter_count or '' }}" min="0"
+                                   class="form-control form-control-sm tabular-nums" placeholder="Shots" title="Số shot thực tế">
+                        </div>
+                        <div class="col-6 col-xl-2">
+                            <input type="text" name="received_accessories" value="{{ t.received_accessories or '' }}"
+                                   class="form-control form-control-sm" placeholder="Phụ kiện nhận">
+                        </div>
+                        <div class="col-9 col-xl-2">
+                            <input type="text" name="admin_note" value="{{ t.technician_note or '' }}"
+                                   class="form-control form-control-sm" placeholder="Ghi chú kỹ thuật">
+                        </div>
+                        <div class="col-3 col-xl-1 d-grid">
+                            <button type="submit" class="btn btn-retail btn-sm">Lưu</button>
+                        </div>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center text-muted py-4">Chưa có phiếu kỹ thuật RMA nào khớp điều kiện.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
 </div>
 {% endblock %}

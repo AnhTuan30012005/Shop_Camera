@@ -3,167 +3,356 @@
 {% block title %}{{ product.name }} · Shop_Camera{% endblock %}
 
 {% block content %}
-<nav aria-label="breadcrumb" class="mb-3">
-    <ol class="breadcrumb">
-        <li class="breadcrumb-item"><a href="{{ url_for('shop.product_list') }}">Thiết bị</a></li>
-        <li class="breadcrumb-item"><a href="{{ url_for('shop.product_list', category=product.category_slug) }}">{{ product.category_name }}</a></li>
-        <li class="breadcrumb-item active">{{ product.name }}</li>
+{% set variants = variants|default([]) %}
+{% set reviews = reviews|default([]) %}
+{% set active_variant = selected_variant if selected_variant is defined else None %}
+{% set display_price = active_variant.price if active_variant else product.price %}
+{% set display_stock = active_variant.stock if active_variant else product.stock %}
+{% set display_sku = active_variant.sku if active_variant else product.sku %}
+{% set gifts = product.get('gifts_json') or [] %}
+{% set highlights = product.get('highlights_json') or [] %}
+
+<nav aria-label="Breadcrumb" class="mb-3">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a href="{{ url_for('shop.product_list') }}" class="text-decoration-none">Cửa hàng</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('shop.product_list', brand=product.brand_slug if product.get('brand_slug') else '') }}" class="text-decoration-none">{{ product.brand_name }}</a></li>
+        <li class="breadcrumb-item active text-truncate" aria-current="page">{{ product.name }}</li>
     </ol>
 </nav>
 
-<div class="card border-0 shadow-sm p-4 mb-4">
-    <div class="row g-4">
-        <div class="col-md-5 text-center">
-            {% if product.image_filename %}
-            <img src="{{ url_for('static', filename='uploads/' ~ product.image_filename) }}" class="img-fluid rounded-3 shadow-sm" style="max-height: 360px; object-fit: cover;" alt="{{ product.name }}">
-            {% else %}
-            <div class="bg-light rounded-3 border d-flex align-items-center justify-content-center" style="height: 320px;">
-                <i class="bi bi-camera text-secondary opacity-50" style="font-size: 5rem;"></i>
+<div class="sc-card p-3 p-lg-4 mb-4">
+    <div class="row g-4 align-items-start">
+        <!-- Left Gallery & Key Policies -->
+        <div class="col-lg-5">
+            <div class="border rounded-3 bg-light p-4 text-center d-flex align-items-center justify-content-center" style="min-height: 360px;">
+                {% if product.image_filename %}
+                <img src="{{ url_for('static', filename='uploads/' ~ product.image_filename) }}"
+                     alt="{{ product.name }}" class="img-fluid" style="max-height: 320px; object-fit: contain;">
+                {% else %}
+                <div class="text-secondary py-5">
+                    <i class="bi {% if product.product_type == 'lens' %}bi-bullseye{% elif product.product_type == 'drone' %}bi-airplane{% else %}bi-camera-fill{% endif %}" style="font-size: 5rem; opacity: 0.4;"></i>
+                    <div class="small fw-semibold mt-2">{{ product.brand_name }} · {{ display_sku }}</div>
+                </div>
+                {% endif %}
+            </div>
+
+            {% if images and images|length > 1 %}
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                {% for img in images %}
+                <div class="border rounded p-1 bg-white" style="width: 68px; height: 68px;">
+                    <img src="{{ url_for('static', filename='uploads/' ~ img.image_filename) }}"
+                         alt="{{ product.name }}" class="w-100 h-100" style="object-fit: contain;">
+                </div>
+                {% endfor %}
             </div>
             {% endif %}
-        </div>
 
-        <div class="col-md-7 d-flex flex-column">
-            <div class="d-flex flex-wrap gap-2 mb-2">
-                <span class="badge bg-dark">{{ product.brand_name }}</span>
-                <span class="badge bg-info text-dark">Ngàm: {{ product.mount_type }}</span>
-                {% if product.condition == 'new' %}
-                <span class="badge bg-success">Hàng Mới 100%</span>
-                {% else %}
-                <span class="badge bg-warning text-dark">Máy Cũ · Ngoại hình {{ product.condition_percent }}%</span>
-                {% endif %}
-                <span class="badge bg-light text-dark border">Bảo hành {{ product.warranty_months }} tháng</span>
-            </div>
-
-            <h2 class="fw-bold text-dark mb-1">{{ product.name }}</h2>
-            <small class="text-muted mb-3">Mã SKU: <code>{{ product.sku }}</code></small>
-
-            <div class="p-3 bg-light rounded-3 mb-3 d-flex align-items-baseline gap-3">
-                <span class="fs-2 fw-bold text-danger">{{ product.price | vnd }}</span>
-                {% if product.original_price and product.original_price > product.price %}
-                <span class="text-muted text-decoration-line-through">{{ product.original_price | vnd }}</span>
-                {% endif %}
-            </div>
-
-            <p class="text-secondary mb-3">{{ product.description }}</p>
-
-            <!-- Thông tin Serial & Shutter Count cho máy cũ / quản lý unit -->
-            {% if units %}
-            <div class="mb-3">
-                <h6 class="fw-bold small text-uppercase text-muted mb-2">Chi tiết Serial / Số Shot sẵn sàng tại shop:</h6>
-                <div class="list-group list-group-flush border rounded-3">
-                    {% for u in units %}
-                    <div class="list-group-item d-flex justify-content-between align-items-center py-2">
-                        <div>
-                            <strong class="text-dark">SN: {{ u.serial_number }}</strong>
-                            {% if u.cosmetic_note %}
-                            <small class="text-muted d-block">{{ u.cosmetic_note }}</small>
-                            {% endif %}
-                        </div>
-                        {% if u.shutter_count is not none %}
-                        <span class="badge bg-secondary">{{ "{:,}".format(u.shutter_count) }} Shot</span>
-                        {% else %}
-                        <span class="badge bg-success">Sẵn sàng</span>
+            <!-- Warranty & Shutter Policy Box -->
+            <div class="mt-3 p-3 rounded-3 border bg-light small d-grid gap-2">
+                <div class="d-flex align-items-start gap-2">
+                    <i class="bi bi-shield-fill-check text-success mt-1"></i>
+                    <div>
+                        <strong>Chính sách Bao test {{ product.get('test_days', 15) }} ngày</strong> · Bảo hành {{ product.warranty_months }} tháng
+                        {% if product.condition == 'USED' %}
+                        <div class="text-muted">Cam kết kiểm định 100k–200k shot &amp; cảm biến sạch trước khi xuất kho.</div>
                         {% endif %}
                     </div>
+                </div>
+                <div class="d-flex align-items-start gap-2">
+                    <i class="bi bi-upc-scan text-primary mt-1"></i>
+                    <div>
+                        <span>Nguồn hàng:
+                            <strong>
+                                {% if product.get('origin_type') == 'imported' %}Nhập khẩu / Xách tay
+                                {% elif product.get('origin_type') == 'used_official' %}Chính hãng Cũ Kiểm định
+                                {% else %}Chính hãng Việt Nam{% endif %}
+                            </strong>
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Buy Box -->
+        <div class="col-lg-7">
+            <div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+                <span class="sc-badge sc-badge-muted">{{ product.category_name }}</span>
+                <span class="sc-badge sc-badge-blue">{{ product.brand_name }}</span>
+                {% if product.condition == 'NEW' %}
+                <span class="sc-badge sc-badge-green">Mới 100%</span>
+                {% else %}
+                <span class="sc-badge sc-badge-amber">Máy cũ {{ product.condition_percent }}%</span>
+                {% endif %}
+                {% if product.mount_type != 'NONE' %}
+                <span class="sc-badge sc-badge-dark">Ngàm {{ product.mount_type }}</span>
+                {% endif %}
+            </div>
+
+            <h1 class="h3 fw-bold mb-1">{{ product.name }}</h1>
+            <div class="small text-muted mb-3">
+                SKU: <code class="text-dark">{{ display_sku }}</code>
+                · Tồn kho: <strong class="tabular-nums">{{ display_stock }}</strong> sản phẩm
+            </div>
+
+            <!-- Retail Price Panel -->
+            <div class="p-3 rounded-3 mb-3" style="background: #f8fafc; border: 1px solid var(--border);">
+                {% if product.get('is_contact_only') or display_price == 0 %}
+                <div class="retail-price fs-3">Liên hệ để nhận báo giá</div>
+                <div class="small text-muted">Sản phẩm đặt trước / phiên bản giới hạn · Hotline tư vấn 1900 6868</div>
+                {% else %}
+                <div class="d-flex flex-wrap align-items-baseline gap-3">
+                    <span class="retail-price fs-2">{{ display_price | vnd }}</span>
+                    {% if product.original_price and product.original_price > display_price %}
+                    <span class="retail-price-old fs-6">{{ product.original_price | vnd }}</span>
+                    {% set pct = (((product.original_price - display_price) * 100) // product.original_price) %}
+                    <span class="sc-badge sc-badge-red-solid">Tiết kiệm {{ pct }}%</span>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Variant ToggleGroup (Body / Kit / Mount / Skin 3M) -->
+            {% if variants %}
+            <div class="mb-3">
+                <div class="small fw-bold mb-2">Chọn cấu hình / Ngàm ống kính:</div>
+                <div class="variant-group" role="group" aria-label="Biến thể sản phẩm">
+                    {% for v in variants %}
+                    <a href="{{ url_for('shop.product_detail', product_id=product.id, variant_id=v.id) }}"
+                       class="variant-pill {% if active_variant and active_variant.id == v.id %}active{% endif %}">
+                        <span class="fw-bold">{{ v.variant_label }}</span>
+                        <span class="retail-price small">{{ 'Liên hệ' if v.price == 0 else (v.price | vnd) }}</span>
+                        <span class="text-muted" style="font-size: 0.72rem;">
+                            {% if v.mount_code and v.mount_code != 'NONE' %}Ngàm {{ v.mount_code }} · {% endif %}
+                            {{ 'Còn ' ~ v.stock if v.stock > 0 else 'Hết hàng' }}
+                        </span>
+                    </a>
                     {% endfor %}
                 </div>
             </div>
             {% endif %}
 
-            <!-- Thao tác thêm giỏ hàng & so sánh -->
-            <div class="mt-auto pt-3 border-top">
-                {% if product.stock > 0 %}
-                    {% if max_addable > 0 %}
-                    <form method="POST" action="{{ url_for('shop.add_to_cart', product_id=product.id) }}" class="d-flex flex-wrap gap-2 align-items-center">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <div class="input-group" style="width: 140px;">
-                            <button type="button" class="btn btn-outline-secondary" onclick="stepQty(-1)">−</button>
-                            <input type="number" id="qtyInput" name="quantity" class="form-control text-center fw-bold" value="1" min="1" max="{{ max_addable }}">
-                            <button type="button" class="btn btn-outline-secondary" onclick="stepQty(1)">+</button>
-                        </div>
-                        <button type="submit" class="btn btn-primary px-4 fw-bold">
-                            <i class="bi bi-cart-plus me-1"></i>Thêm vào giỏ ({{ product.stock }} có sẵn)
-                        </button>
-                    </form>
-                    {% else %}
-                    <div class="alert alert-warning py-2 mb-2">Bạn đã thêm toàn bộ {{ product.stock }} sản phẩm khả dụng vào giỏ hàng.</div>
+            <!-- GiftBox Promotion Panel -->
+            {% if gifts %}
+            <div class="gift-alert-panel mb-3">
+                <div class="gift-alert-header">
+                    <i class="bi bi-gift-fill"></i>
+                    <span>Quà tặng &amp; Ưu đãi kèm theo đơn hàng</span>
+                </div>
+                <div class="gift-alert-body">
+                    <ul class="mb-0 ps-3 d-grid gap-1">
+                        {% for g in gifts %}
+                        <li>{{ g }}</li>
+                        {% endfor %}
+                    </ul>
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- Primary CTA Row -->
+            <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+                {% if product.get('is_contact_only') or display_price == 0 %}
+                <a href="tel:19006868" class="btn btn-zinc btn-lg px-4">
+                    <i class="bi bi-telephone-fill me-2"></i>Liên hệ đặt trước (1900 6868)
+                </a>
+                {% elif display_stock > 0 and max_addable > 0 %}
+                <form method="POST" action="{{ url_for('shop.add_to_cart', product_id=product.id) }}" class="d-flex flex-wrap gap-2 align-items-center flex-grow-1">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    {% if active_variant %}
+                    <input type="hidden" name="variant_id" value="{{ active_variant.id }}">
                     {% endif %}
+                    <input type="number" name="quantity" value="1" min="1" max="{{ max_addable }}"
+                           class="form-control text-center tabular-nums" style="width: 84px;" aria-label="Số lượng">
+                    <button type="submit" class="btn btn-retail btn-lg px-4 flex-grow-1">
+                        <i class="bi bi-cart-plus-fill me-2"></i>Thêm vào giỏ hàng
+                    </button>
+                </form>
+                {% elif in_cart > 0 and max_addable == 0 %}
+                <button type="button" class="btn btn-secondary btn-lg" disabled>
+                    Đã đạt giới hạn tồn kho trong giỏ ({{ in_cart }} sp)
+                </button>
                 {% else %}
-                <button class="btn btn-secondary px-4" disabled>Tạm hết hàng</button>
+                <button type="button" class="btn btn-secondary btn-lg" disabled>Tạm hết hàng</button>
                 {% endif %}
 
-                <form method="POST" action="{{ url_for('shop.toggle_compare', product_id=product.id) }}" class="mt-2">
+                <form method="POST" action="{{ url_for('shop.toggle_compare', product_id=product.id) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="btn btn-outline-dark btn-sm">
-                        <i class="bi bi-layout-split me-1"></i>Thêm / Gỡ khỏi bảng so sánh
+                    <button type="submit" class="btn btn-outline-dark btn-lg">
+                        <i class="bi bi-arrow-left-right me-1"></i>So sánh
                     </button>
                 </form>
             </div>
+
+            <!-- Serial Units for Used / Tracked Cameras -->
+            {% if units %}
+            <div class="border rounded-3 p-3 bg-light">
+                <div class="small fw-bold mb-2">
+                    <i class="bi bi-list-check me-1 text-danger"></i>Danh sách Máy / Serial đang sẵn kho
+                </div>
+                <div class="d-grid gap-1 small">
+                    {% for u in units %}
+                    <div class="d-flex flex-wrap justify-content-between bg-white px-2 py-1 rounded border">
+                        <span><code>{{ u.serial_number }}</code> · {{ u.cosmetic_note or 'Đã kiểm định' }}</span>
+                        <span class="fw-semibold tabular-nums">
+                            {{ (u.shutter_count ~ ' shot') if u.shutter_count is not none else 'Mới / Không đếm shot' }}
+                        </span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
         </div>
     </div>
 </div>
 
-<!-- Thông số kỹ thuật JSONB -->
-{% if product.specs %}
-<div class="card border-0 shadow-sm p-4 mb-4">
-    <h5 class="fw-bold mb-3"><i class="bi bi-cpu text-primary me-2"></i>Thông số kỹ thuật chi tiết</h5>
-    <div class="table-responsive">
-        <table class="table table-striped align-middle mb-0">
-            <tbody>
-                {% for k, v in product.specs.items() %}
-                <tr>
-                    <th style="width: 240px;" class="text-capitalize text-muted">{{ k.replace('_', ' ') }}</th>
-                    <td class="fw-semibold">{{ v }}</td>
-                </tr>
+<!-- Accessible Multi-Tab Details (Overview / Specs / Reviews) -->
+<div class="sc-card p-3 p-lg-4 mb-4">
+    <div class="sc-tablist mb-3" role="tablist" aria-label="Thông tin chi tiết sản phẩm">
+        <button class="sc-tab" type="button" role="tab" id="tab-overview-btn" aria-selected="true" aria-controls="panel-overview">
+            Đặc điểm nổi bật &amp; Mô tả
+        </button>
+        <button class="sc-tab" type="button" role="tab" id="tab-specs-btn" aria-selected="false" aria-controls="panel-specs" tabindex="-1">
+            Thông số kỹ thuật
+        </button>
+        <button class="sc-tab" type="button" role="tab" id="tab-reviews-btn" aria-selected="false" aria-controls="panel-reviews" tabindex="-1">
+            Đánh giá khách hàng ({{ reviews|length }})
+        </button>
+    </div>
+
+    <div id="panel-overview" class="sc-tabpanel" role="tabpanel" aria-labelledby="tab-overview-btn">
+        {% if highlights %}
+        <div class="mb-3">
+            <h2 class="h6 fw-bold mb-2">Điểm nhấn kỹ thuật</h2>
+            <ul class="mb-0 d-grid gap-1">
+                {% for hl in highlights %}
+                <li>{{ hl }}</li>
                 {% endfor %}
-            </tbody>
-        </table>
+            </ul>
+        </div>
+        {% endif %}
+        <div class="text-body">
+            {{ product.description or 'Sản phẩm được phân phối và kiểm định chất lượng bởi Shop_Camera, đầy đủ hóa đơn và phiếu bảo hành điện tử theo Serial.' }}
+        </div>
+    </div>
+
+    <div id="panel-specs" class="sc-tabpanel" role="tabpanel" aria-labelledby="tab-specs-btn" hidden>
+        {% if product.specs %}
+        <div class="table-scroll-region" role="region" tabindex="0" aria-label="Bảng thông số kỹ thuật">
+            <table class="table table-striped align-middle small">
+                <tbody>
+                    {% for k, v in product.specs.items() %}
+                    <tr>
+                        <th scope="row" class="w-35 text-muted fw-semibold">{{ k }}</th>
+                        <td class="fw-medium">{{ v }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="small text-muted mb-0">Thông số chi tiết đang được cập nhật.</p>
+        {% endif %}
+    </div>
+
+    <div id="panel-reviews" class="sc-tabpanel" role="tabpanel" aria-labelledby="tab-reviews-btn" hidden>
+        <div class="row g-4">
+            <div class="col-lg-7">
+                {% if reviews %}
+                <div class="d-grid gap-3">
+                    {% for r in reviews %}
+                    <div class="p-3 border rounded-3 bg-light">
+                        <div class="d-flex justify-content-between align-items-center mb-1">
+                            <strong>{{ r.reviewer_name }}</strong>
+                            <span class="text-warning small fw-bold">
+                                {% for _ in range(r.rating) %}<i class="bi bi-star-fill"></i>{% endfor %}
+                            </span>
+                        </div>
+                        <p class="small mb-0">{{ r.comment }}</p>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="small text-muted mb-0">Chưa có đánh giá nào. Hãy chia sẻ trải nghiệm thực tế của bạn.</p>
+                {% endif %}
+            </div>
+            <div class="col-lg-5">
+                {% if review_form is defined and review_form %}
+                <div class="border rounded-3 p-3">
+                    <h3 class="h6 fw-bold mb-2">Gửi đánh giá sản phẩm</h3>
+                    <form method="POST" action="{{ url_for('shop.submit_review', product_id=product.id) }}" class="d-grid gap-2">
+                        {{ review_form.hidden_tag() }}
+                        <div>
+                            <label class="form-label small fw-semibold mb-1">{{ review_form.reviewer_name.label.text }}</label>
+                            {{ review_form.reviewer_name(class="form-control form-control-sm", required=True) }}
+                        </div>
+                        <div>
+                            <label class="form-label small fw-semibold mb-1">{{ review_form.rating.label.text }}</label>
+                            {{ review_form.rating(class="form-select form-select-sm") }}
+                        </div>
+                        <div>
+                            <label class="form-label small fw-semibold mb-1">{{ review_form.comment.label.text }}</label>
+                            {{ review_form.comment(class="form-control form-control-sm", rows=3, required=True) }}
+                        </div>
+                        <button type="submit" class="btn btn-retail btn-sm">Gửi đánh giá</button>
+                    </form>
+                </div>
+                {% endif %}
+            </div>
+        </div>
     </div>
 </div>
-{% endif %}
 
-<!-- Gợi ý sản phẩm tương thích ngàm -->
+<!-- Mount-Compatible Suggestions -->
 {% if compatible %}
-<div class="card border-0 shadow-sm p-4">
-    <h5 class="fw-bold mb-3">
-        <i class="bi bi-plug-fill text-success me-2"></i>
-        {% if product.product_type == 'lens' %}
-            Thân máy tương thích ngàm {{ product.mount_type }}
-        {% else %}
-            Ống kính & Phụ kiện khớp ngàm {{ product.mount_type }}
-        {% endif %}
-    </h5>
-    <div class="row row-cols-1 row-cols-sm-2 row-cols-md-4 g-3">
-        {% for cp in compatible %}
+<section class="mb-2">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+        <h2 class="h5 fw-bold mb-0"><i class="bi bi-intersect text-danger me-2"></i>Thiết bị tương thích ngàm {{ product.mount_type }}</h2>
+        <a href="{{ url_for('shop.product_list', mount=product.mount_type) }}" class="small text-decoration-none fw-semibold">Xem tất cả ngàm {{ product.mount_type }}</a>
+    </div>
+    <div class="row row-cols-2 row-cols-md-4 g-3">
+        {% for c in compatible %}
         <div class="col">
-            <div class="card h-100 border">
-                <div class="card-body d-flex flex-column p-3">
-                    <small class="text-muted">{{ cp.brand_name }} · {{ cp.mount_type }}</small>
-                    <a href="{{ url_for('shop.product_detail', product_id=cp.id) }}" class="fw-bold text-dark text-decoration-none mb-2">{{ cp.name }}</a>
-                    <div class="mt-auto d-flex justify-content-between align-items-center">
-                        <span class="fw-bold text-danger">{{ cp.price | vnd }}</span>
-                        <a href="{{ url_for('shop.product_detail', product_id=cp.id) }}" class="btn btn-sm btn-outline-primary">Xem</a>
-                    </div>
-                </div>
-            </div>
+            <a href="{{ url_for('shop.product_detail', product_id=c.id) }}" class="sc-card p-3 d-block text-decoration-none text-dark h-100">
+                <div class="small text-muted mb-1">{{ c.brand_name }} · Ngàm {{ c.mount_type }}</div>
+                <div class="fw-bold small mb-2">{{ c.name }}</div>
+                <div class="retail-price small">{{ 'Liên hệ' if c.get('is_contact_only') or c.price == 0 else (c.price | vnd) }}</div>
+            </a>
         </div>
         {% endfor %}
     </div>
-</div>
+</section>
 {% endif %}
 {% endblock %}
 
 {% block scripts %}
 <script>
-function stepQty(delta) {
-    const el = document.getElementById("qtyInput");
-    if (!el) return;
-    const min = parseInt(el.min) || 1;
-    const max = parseInt(el.max) || 1;
-    let val = (parseInt(el.value) || 1) + delta;
-    val = Math.max(min, Math.min(max, val));
-    el.value = val;
-}
+(function () {
+    const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+    if (!tabs.length) return;
+
+    function activateTab(tab) {
+        tabs.forEach(function (t) {
+            const selected = t === tab;
+            t.setAttribute("aria-selected", selected ? "true" : "false");
+            t.setAttribute("tabindex", selected ? "0" : "-1");
+            const panel = document.getElementById(t.getAttribute("aria-controls"));
+            if (panel) panel.hidden = !selected;
+        });
+    }
+
+    tabs.forEach(function (tab, idx) {
+        tab.addEventListener("click", function () { activateTab(tab); });
+        tab.addEventListener("keydown", function (e) {
+            if (e.key === "ArrowRight") {
+                const next = tabs[(idx + 1) % tabs.length];
+                next.focus();
+                activateTab(next);
+            } else if (e.key === "ArrowLeft") {
+                const prev = tabs[(idx - 1 + tabs.length) % tabs.length];
+                prev.focus();
+                activateTab(prev);
+            }
+        });
+    });
+})();
 </script>
 {% endblock %}

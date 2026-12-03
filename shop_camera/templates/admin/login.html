@@ -4,20 +4,26 @@
 
 {% block content %}
 <div class="row justify-content-center py-5">
-    <div class="col-md-5">
-        <div class="card border-0 shadow-sm p-4">
-            <h4 class="fw-bold text-center mb-3"><i class="bi bi-shield-lock-fill text-primary me-2"></i>Đăng nhập Quản trị viên</h4>
-            <form method="POST">
+    <div class="col-md-5 col-lg-4">
+        <div class="sc-card p-4">
+            <div class="text-center mb-3">
+                <span class="d-inline-flex align-items-center justify-content-center rounded-3 bg-dark text-white mb-2" style="width: 48px; height: 48px;">
+                    <i class="bi bi-shield-lock-fill fs-4"></i>
+                </span>
+                <h1 class="h5 fw-bold mb-1">Đăng nhập Quản trị viên</h1>
+                <p class="small text-muted mb-0">Quản lý kho máy ảnh, Serial Number &amp; phiếu RMA</p>
+            </div>
+            <form method="POST" class="d-grid gap-3">
                 {{ form.hidden_tag() }}
-                <div class="mb-3">
-                    <label class="form-label fw-bold">{{ form.username.label.text }}</label>
-                    {{ form.username(class="form-control", placeholder="admin") }}
+                <div>
+                    <label class="form-label small fw-bold">{{ form.username.label.text }}</label>
+                    {{ form.username(class="form-control", placeholder="admin", required=True) }}
                 </div>
-                <div class="mb-4">
-                    <label class="form-label fw-bold">{{ form.password.label.text }}</label>
-                    {{ form.password(class="form-control") }}
+                <div>
+                    <label class="form-label small fw-bold">{{ form.password.label.text }}</label>
+                    {{ form.password(class="form-control", required=True) }}
                 </div>
-                <button type="submit" class="btn btn-primary w-100 fw-bold">Đăng nhập</button>
+                <button type="submit" class="btn btn-retail w-100 fw-bold">Đăng nhập</button>
             </form>
         </div>
     </div>
