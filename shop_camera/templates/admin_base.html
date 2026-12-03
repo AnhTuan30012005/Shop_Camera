@@ -63,6 +63,14 @@
                     {% endif %}
                 </a>
             </li>
+            <li class="nav-item">
+                <a class="nav-link {% if 'admin.ticket' in (request.endpoint or '') %}active{% endif %}" href="{{ url_for('admin.tickets') }}">
+                    <i class="bi bi-tools"></i><span class="flex-grow-1">Sửa chữa / RMA</span>
+                    {% if pending_tickets_count > 0 %}
+                    <span class="badge bg-info text-dark rounded-pill">{{ pending_tickets_count }}</span>
+                    {% endif %}
+                </a>
+            </li>
         </ul>
         <div class="p-3 border-top border-secondary d-grid gap-2">
             <a href="{{ url_for('shop.product_list') }}" class="btn btn-outline-light btn-sm">← Trang bán hàng</a>

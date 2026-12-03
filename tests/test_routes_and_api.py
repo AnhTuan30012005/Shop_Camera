@@ -180,6 +180,7 @@ def test_cart_checkout_and_warranty_flow(client, monkeypatch):
             }
         ],
     )
+    monkeypatch.setattr(shop_routes, "lookup_service_tickets", lambda q: [])
 
     res_add = client.post("/cart/add/1", data={"quantity": 1}, follow_redirects=True)
     assert res_add.status_code == 200
@@ -336,6 +337,7 @@ def test_rest_api_v1_endpoints(client, monkeypatch):
     monkeypatch.setattr(api_routes, "create_product", lambda payload: 99)
     monkeypatch.setattr(api_routes, "update_product", lambda pid, payload: None)
     monkeypatch.setattr(api_routes, "lookup_warranties", lambda q: [{"warranty_code": "BH-1"}])
+    monkeypatch.setattr(api_routes, "lookup_service_tickets", lambda q: [{"ticket_code": "RMA-1"}])
     monkeypatch.setattr(
         api_routes,
         "create_order",

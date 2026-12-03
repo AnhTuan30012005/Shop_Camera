@@ -3,6 +3,7 @@
 from flask_wtf import FlaskForm
 from flask_wtf.file import FileAllowed, FileField
 from wtforms import (
+    BooleanField,
     IntegerField,
     PasswordField,
     RadioField,
@@ -103,6 +104,10 @@ class ProductForm(FlaskForm):
             ("body", "Thân máy (Body)"),
             ("lens", "Ống kính (Lens)"),
             ("combo", "Bộ Combo Kit"),
+            ("drone", "Flycam / Drone"),
+            ("action_cam", "Action Camera"),
+            ("gimbal", "Gimbal chống rung"),
+            ("skin", "Skin dán máy 3M"),
             ("accessory", "Phụ kiện"),
         ],
         validators=[DataRequired()],
@@ -117,6 +122,15 @@ class ProductForm(FlaskForm):
         default=100,
         validators=[NumberRange(min=50, max=100, message="Độ mới phải từ 50% đến 100%.")],
     )
+    origin_type = SelectField(
+        "Nguồn gốc & Bao test *",
+        choices=[
+            ("official_new", "Chính hãng mới (Bao test 15 ngày)"),
+            ("imported_new", "Nhập khẩu mới (Bao test 30 ngày)"),
+            ("used", "Đã qua sử dụng (Bao test 30 ngày · 100k–200k shot)"),
+        ],
+        default="official_new",
+    )
     mount_type = SelectField(
         "Chuẩn ngàm (Mount) *",
         choices=[
@@ -125,21 +139,23 @@ class ProductForm(FlaskForm):
             ("Canon EF", "Canon EF"),
             ("Fujifilm X", "Fujifilm X"),
             ("Nikon Z", "Nikon Z"),
+            ("L-Mount", "L-Mount"),
             ("Micro Four Thirds", "Micro Four Thirds"),
             ("Universal", "Dùng chung (Universal / Phụ kiện)"),
         ],
         validators=[DataRequired()],
     )
     price = IntegerField(
-        "Giá bán (VNĐ) *",
+        "Giá bán (VNĐ · 0 nếu Liên hệ báo giá) *",
+        default=0,
         validators=[
-            DataRequired(message="Vui lòng nhập giá bán."),
-            NumberRange(min=10000, message="Giá bán tối thiểu 10.000 đ."),
+            NumberRange(min=0, message="Giá bán không được âm."),
         ],
     )
+    is_contact_only = BooleanField("Sản phẩm giá Liên hệ đặt hàng (ẩn nút Mua)")
     original_price = IntegerField(
         "Giá niêm yết (VNĐ)",
-        validators=[Optional(), NumberRange(min=10000, message="Giá niêm yết tối thiểu 10.000 đ.")],
+        validators=[Optional(), NumberRange(min=0, message="Giá niêm yết không được âm.")],
     )
     stock = IntegerField(
         "Số lượng tồn kho *",
@@ -151,9 +167,19 @@ class ProductForm(FlaskForm):
         default=12,
         validators=[NumberRange(min=0, max=60, message="Bảo hành từ 0 đến 60 tháng.")],
     )
+    test_days = IntegerField(
+        "Số ngày bao test 1 đổi 1",
+        default=15,
+        validators=[NumberRange(min=0, max=60, message="Bao test từ 0 đến 60 ngày.")],
+    )
     specs_json = TextAreaField(
         "Thông số kỹ thuật (JSON)",
         default='{"sensor": "", "iso": "", "weight_g": 0}',
+        validators=[Optional()],
+    )
+    gifts_json = TextAreaField(
+        "Quà tặng kèm (JSON hoặc mỗi dòng 1 quà)",
+        default="[]",
         validators=[Optional()],
     )
     description = TextAreaField("Mô tả chi tiết", validators=[Optional()])
@@ -215,3 +241,93 @@ class CategoryForm(FlaskForm):
     )
     description = TextAreaField("Mô tả", validators=[Optional(), Length(max=255)])
     submit = SubmitField("+ Thêm danh mục")
+
+
+class ProductVariantForm(FlaskForm):
+    """Thêm biến thể phiên bản Kit / Ngàm / Skin 3M cho sản phẩm."""
+
+    sku = StringField(
+        "Mã SKU biến thể *",
+        validators=[DataRequired(message="Vui lòng nhập SKU biến thể."), Length(max=60)],
+    )
+    variant_label = StringField(
+        "Tên phiên bản / Màu / Kit *",
+        validators=[DataRequired(message="Vui lòng nhập tên phiên bản."), Length(max=120)],
+    )
+    mount_code = StringField("Ngàm (nếu có)", validators=[Optional(), Length(max=40)])
+    price = IntegerField("Giá bán (VNĐ) *", validators=[NumberRange(min=0)])
+    stock = IntegerField("Tồn kho *", default=1, validators=[NumberRange(min=0)])
+    submit = SubmitField("+ Thêm biến thể")
+
+
+class ProductReviewForm(FlaskForm):
+    """Biểu mẫu đánh giá sản phẩm từ khách hàng."""
+
+    reviewer_name = StringField(
+        "Tên của bạn *",
+        validators=[DataRequired(message="Vui lòng nhập tên hiển thị."), Length(max=100)],
+    )
+    rating = SelectField(
+        "Số sao đánh giá *",
+        coerce=int,
+        choices=[
+            (5, "5 sao · Rất hài lòng"),
+            (4, "4 sao · Tốt"),
+            (3, "3 sao · Ổn"),
+            (2, "2 sao · Chưa ưng ý"),
+            (1, "1 sao · Kém"),
+        ],
+        default=5,
+    )
+    comment = TextAreaField(
+        "Nhận xét thực tế *",
+        validators=[DataRequired(message="Vui lòng viết nhận xét ngắn."), Length(max=600)],
+    )
+    submit = SubmitField("Gửi đánh giá")
+
+
+class ServiceTicketForm(FlaskForm):
+    """Biểu mẫu đặt lịch sửa chữa / vệ sinh cảm biến / đổi bảo hành RMA."""
+
+    customer_name = StringField(
+        "Họ và tên khách hàng *",
+        validators=[DataRequired(message="Vui lòng nhập họ tên."), Length(max=100)],
+    )
+    customer_phone = StringField(
+        "Số điện thoại liên hệ *",
+        validators=[
+            DataRequired(message="Vui lòng nhập số điện thoại."),
+            Regexp(r"^0\d{9}$", message="SĐT phải gồm 10 chữ số bắt đầu bằng 0."),
+        ],
+    )
+    device_name = StringField(
+        "Tên máy ảnh / ống kính / thiết bị *",
+        validators=[DataRequired(message="Vui lòng nhập tên thiết bị."), Length(max=200)],
+    )
+    serial_number = StringField(
+        "Số Serial (nếu có)",
+        validators=[Optional(), Length(max=80)],
+    )
+    service_type = SelectField(
+        "Loại dịch vụ *",
+        choices=[
+            ("cleaning_calibration", "Vệ sinh cảm biến & cân nét miễn phí"),
+            ("warranty_swap", "Bao test / Bảo hành 1 đổi 1"),
+            ("manufacturer_warranty", "Bảo hành chính hãng định kỳ"),
+            ("paid_repair", "Sửa chữa dịch vụ / Thay linh kiện"),
+        ],
+        default="cleaning_calibration",
+    )
+    shutter_count = IntegerField(
+        "Số shot hiện tại (nếu biết)",
+        validators=[Optional(), NumberRange(min=0)],
+    )
+    received_accessories = StringField(
+        "Phụ kiện mang kèm (VD: Pin, thẻ nhớ, túi...)",
+        validators=[Optional(), Length(max=255)],
+    )
+    issue_description = TextAreaField(
+        "Mô tả tình trạng lỗi / yêu cầu kỹ thuật *",
+        validators=[DataRequired(message="Vui lòng mô tả tình trạng hoặc yêu cầu."), Length(max=1000)],
+    )
+    submit = SubmitField("Đặt lịch & Nhận mã phiếu RMA")

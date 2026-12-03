@@ -43,19 +43,27 @@ def create_app(config_class: type[Config] = Config, skip_db_init: bool = False) 
         compare_count = len(session.get("compare", []))
 
         pending_orders_count = 0
+        pending_tickets_count = 0
         if not app.config.get("SKIP_DB_POOL") and request.path.startswith("/admin"):
             try:
                 row = fetch_one(
                     "SELECT COUNT(*) AS cnt FROM orders WHERE status = 'Chờ xác nhận'"
                 )
                 pending_orders_count = int(row["cnt"]) if row else 0
+                trow = fetch_one(
+                    "SELECT COUNT(*) AS cnt FROM warranty_service_tickets "
+                    "WHERE status IN ('pending', 'inspecting', 'repairing')"
+                )
+                pending_tickets_count = int(trow["cnt"]) if trow else 0
             except Exception:
                 pending_orders_count = 0
+                pending_tickets_count = 0
 
         return {
             "cart_count": cart_count,
             "compare_count": compare_count,
             "pending_orders_count": pending_orders_count,
+            "pending_tickets_count": pending_tickets_count,
             "admin_user": session.get("admin_user"),
         }
 

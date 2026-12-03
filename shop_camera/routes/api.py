@@ -24,7 +24,13 @@ from shop_camera.services.orders import (
     get_order_detail,
     transition_order_status,
 )
-from shop_camera.services.warranty import lookup_warranties
+from shop_camera.services.warranty import (
+    ServiceTicketError,
+    create_service_ticket,
+    lookup_service_tickets,
+    lookup_warranties,
+    update_service_ticket,
+)
 
 api_bp = Blueprint("api", __name__)
 
@@ -83,6 +89,29 @@ def api_products():
         per_page=per_page,
     )
     return jsonify(result)
+
+
+@api_bp.route("/api/v1/products/instant")
+def api_instant_search():
+    """Tìm kiếm tức thì cho thanh Search Command trên Header (tối đa 6 kết quả)."""
+    q = request.args.get("q", "").strip()
+    if not q:
+        return jsonify({"items": []})
+    result = search_products(q=q, page=1, per_page=6)
+    items = [
+        {
+            "id": p["id"],
+            "name": p["name"],
+            "sku": p["sku"],
+            "price": p["price"],
+            "is_contact_only": bool(p.get("is_contact_only")),
+            "mount_type": p["mount_type"],
+            "brand_name": p["brand_name"],
+            "condition": p["condition"],
+        }
+        for p in result["items"]
+    ]
+    return jsonify({"items": items})
 
 
 @api_bp.route("/api/v1/products/<int:product_id>")
@@ -214,11 +243,54 @@ def api_update_order_status(order_id: int):
 
 @api_bp.route("/api/v1/warranties/lookup")
 def api_warranty_lookup():
-    """Tra cứu bảo hành công khai qua Serial, Mã phiếu hoặc SĐT."""
+    """Tra cứu bảo hành & tiến độ phiếu sửa chữa RMA qua Serial, Mã phiếu hoặc SĐT."""
     q = request.args.get("q", "").strip()
     if not q:
-        return jsonify({"error": "Vui lòng truyền tham số ?q=..."}) , 400
-    return jsonify({"items": lookup_warranties(q)})
+        return jsonify({"error": "Vui lòng truyền tham số ?q=..."}), 400
+    return jsonify({"items": lookup_warranties(q), "tickets": lookup_service_tickets(q)})
+
+
+@api_bp.route("/api/v1/service-tickets", methods=["POST"])
+def api_create_service_ticket():
+    """Đặt lịch sửa chữa / vệ sinh máy ảnh RMA qua JSON API."""
+    payload = request.get_json(silent=True) or {}
+    try:
+        ticket = create_service_ticket(
+            customer_name=payload.get("customer_name", ""),
+            customer_phone=payload.get("customer_phone", ""),
+            device_name=payload.get("device_name", ""),
+            serial_number=payload.get("serial_number", ""),
+            service_type=payload.get("service_type", "cleaning_calibration"),
+            shutter_count=payload.get("shutter_count"),
+            received_accessories=payload.get("received_accessories", ""),
+            issue_description=payload.get("issue_description", ""),
+        )
+    except ServiceTicketError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return (
+        jsonify({"ticket": ticket}),
+        201,
+        {"Location": url_for("api.api_warranty_lookup", q=ticket["ticket_code"])},
+    )
+
+
+@api_bp.route("/api/v1/service-tickets/<int:ticket_id>", methods=["PATCH"])
+@api_key_required
+def api_update_service_ticket(ticket_id: int):
+    """Cập nhật tiến độ phiếu sửa chữa RMA (Admin API Key)."""
+    payload = request.get_json(silent=True) or {}
+    try:
+        ticket = update_service_ticket(
+            ticket_id,
+            status=payload.get("status", "pending"),
+            estimated_cost=payload.get("estimated_cost", 0),
+            shutter_count=payload.get("shutter_count"),
+            received_accessories=payload.get("received_accessories", ""),
+            admin_note=payload.get("admin_note", ""),
+        )
+    except ServiceTicketError as exc:
+        return jsonify({"error": str(exc)}), 400
+    return jsonify({"ticket": ticket})
 
 
 @api_bp.route("/api/v1/openapi.json")
@@ -305,9 +377,22 @@ def openapi_spec():
             },
             "/api/v1/warranties/lookup": {
                 "get": {
-                    "summary": "Tra cứu phiếu bảo hành theo Serial hoặc SĐT",
+                    "summary": "Tra cứu phiếu bảo hành & tiến độ RMA theo Serial hoặc SĐT",
                     "parameters": [{"name": "q", "in": "query", "required": True, "schema": {"type": "string"}}],
                     "responses": {"200": {"description": "OK"}},
+                }
+            },
+            "/api/v1/products/instant": {
+                "get": {
+                    "summary": "Tìm kiếm tức thì cho thanh Search Command",
+                    "parameters": [{"name": "q", "in": "query", "schema": {"type": "string"}}],
+                    "responses": {"200": {"description": "OK"}},
+                }
+            },
+            "/api/v1/service-tickets": {
+                "post": {
+                    "summary": "Đặt lịch sửa chữa / vệ sinh cảm biến RMA",
+                    "responses": {"201": {"description": "Created"}},
                 }
             },
         },

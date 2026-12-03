@@ -42,7 +42,8 @@ def get_dashboard_metrics() -> dict[str, Any]:
              WHERE status = 'Hoàn tất'
                AND date_trunc('month', created_at) = date_trunc('month', NOW())) AS monthly_revenue,
             (SELECT COUNT(*) FROM products WHERE is_active = TRUE AND stock <= 2) AS low_stock_count,
-            (SELECT COUNT(*) FROM warranties WHERE status = 'active') AS active_warranties
+            (SELECT COUNT(*) FROM warranties WHERE status = 'active') AS active_warranties,
+            (SELECT COUNT(*) FROM warranty_service_tickets WHERE status IN ('pending', 'inspecting', 'repairing')) AS open_tickets
         """
     )
 
@@ -125,8 +126,27 @@ def save_uploaded_image(file_storage: FileStorage | None) -> str:
     return filename
 
 
+def _parse_gifts(raw_gifts: Any) -> list[dict[str, Any]]:
+    if not raw_gifts:
+        return []
+    if isinstance(raw_gifts, list):
+        return raw_gifts
+    if isinstance(raw_gifts, str):
+        txt = raw_gifts.strip()
+        if not txt or txt == "[]":
+            return []
+        if txt.startswith("["):
+            try:
+                parsed = json.loads(txt)
+                return parsed if isinstance(parsed, list) else []
+            except json.JSONDecodeError as exc:
+                raise AdminBusinessError("Quà tặng JSON không đúng định dạng.") from exc
+        return [{"title": line.strip(), "value": 0} for line in txt.splitlines() if line.strip()]
+    return []
+
+
 def create_product(data: dict[str, Any]) -> int:
-    """Thêm mới sản phẩm (kiểm tra trùng SKU, tự sinh slug, hỗ trợ gắn Serial unit đầu tiên)."""
+    """Thêm mới sản phẩm (kiểm tra trùng SKU, tự sinh slug, hỗ trợ gắn Serial & Variant mặc định)."""
     sku = data["sku"].strip().upper()
     existing = fetch_one("SELECT id FROM products WHERE UPPER(sku) = %s", (sku,))
     if existing:
@@ -142,16 +162,26 @@ def create_product(data: dict[str, Any]) -> int:
         except json.JSONDecodeError as exc:
             raise AdminBusinessError("Thông số kỹ thuật JSON không đúng định dạng.") from exc
 
+    gifts_obj = _parse_gifts(data.get("gifts_json"))
+    is_contact_only = bool(data.get("is_contact_only", False))
+    origin_type = data.get("origin_type") or ("used" if data["condition"] == "used" else "official_new")
+    test_days = int(data.get("test_days") or (30 if origin_type in ("used", "imported_new") else 15))
+    price_val = 0 if is_contact_only else int(data["price"])
+    orig_val = int(data["original_price"]) if data.get("original_price") else None
+    if orig_val is not None and orig_val < price_val:
+        orig_val = price_val
+
     with get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 """
                 INSERT INTO products (
                     sku, name, slug, brand_id, category_id, product_type,
-                    condition, condition_percent, mount_type, price, original_price,
-                    stock, warranty_months, specs, description, image_filename, is_active
+                    condition, condition_percent, origin_type, test_days,
+                    mount_type, price, original_price, stock, warranty_months,
+                    is_contact_only, gifts_json, specs, description, image_filename, is_active
                 ) VALUES (
-                    %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s, TRUE
+                    %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s, TRUE
                 ) RETURNING id
                 """,
                 (
@@ -163,11 +193,15 @@ def create_product(data: dict[str, Any]) -> int:
                     data["product_type"],
                     data["condition"],
                     int(data.get("condition_percent", 100)),
+                    origin_type,
+                    test_days,
                     data.get("mount_type", "Universal") or "Universal",
-                    int(data["price"]),
-                    int(data["original_price"]) if data.get("original_price") else None,
+                    price_val,
+                    orig_val,
                     int(data["stock"]),
                     int(data.get("warranty_months", 12)),
+                    is_contact_only,
+                    json.dumps(gifts_obj, ensure_ascii=False),
                     json.dumps(specs_obj, ensure_ascii=False),
                     data.get("description", "").strip(),
                     data.get("image_filename", ""),
@@ -208,6 +242,15 @@ def update_product(product_id: int, data: dict[str, Any]) -> None:
         except json.JSONDecodeError as exc:
             raise AdminBusinessError("Thông số kỹ thuật JSON không đúng định dạng.") from exc
 
+    gifts_obj = _parse_gifts(data.get("gifts_json"))
+    is_contact_only = bool(data.get("is_contact_only", False))
+    origin_type = data.get("origin_type") or ("used" if data["condition"] == "used" else "official_new")
+    test_days = int(data.get("test_days") or (30 if origin_type in ("used", "imported_new") else 15))
+    price_val = 0 if is_contact_only else int(data["price"])
+    orig_val = int(data["original_price"]) if data.get("original_price") else None
+    if orig_val is not None and orig_val < price_val:
+        orig_val = price_val
+
     image_clause = ""
     params: list[Any] = [
         sku,
@@ -217,11 +260,15 @@ def update_product(product_id: int, data: dict[str, Any]) -> None:
         data["product_type"],
         data["condition"],
         int(data.get("condition_percent", 100)),
+        origin_type,
+        test_days,
         data.get("mount_type", "Universal") or "Universal",
-        int(data["price"]),
-        int(data["original_price"]) if data.get("original_price") else None,
+        price_val,
+        orig_val,
         int(data["stock"]),
         int(data.get("warranty_months", 12)),
+        is_contact_only,
+        json.dumps(gifts_obj, ensure_ascii=False),
         json.dumps(specs_obj, ensure_ascii=False),
         data.get("description", "").strip(),
     ]
@@ -236,8 +283,9 @@ def update_product(product_id: int, data: dict[str, Any]) -> None:
         f"""
         UPDATE products
         SET sku = %s, name = %s, brand_id = %s, category_id = %s, product_type = %s,
-            condition = %s, condition_percent = %s, mount_type = %s, price = %s,
-            original_price = %s, stock = %s, warranty_months = %s, specs = %s::jsonb,
+            condition = %s, condition_percent = %s, origin_type = %s, test_days = %s,
+            mount_type = %s, price = %s, original_price = %s, stock = %s, warranty_months = %s,
+            is_contact_only = %s, gifts_json = %s::jsonb, specs = %s::jsonb,
             description = %s {image_clause}
         WHERE id = %s
         """,
@@ -245,6 +293,33 @@ def update_product(product_id: int, data: dict[str, Any]) -> None:
     )
     if rowcount == 0:
         raise AdminBusinessError(f"Không tìm thấy sản phẩm #{product_id}.")
+
+
+def add_product_variant(
+    *,
+    product_id: int,
+    sku: str,
+    variant_label: str,
+    mount_code: str = "",
+    price: int = 0,
+    stock: int = 0,
+) -> int:
+    """Thêm biến thể Kit / Ngàm / Skin 3M cho sản phẩm (UC08)."""
+    clean_sku = sku.strip().upper()
+    if not clean_sku or not variant_label.strip():
+        raise AdminBusinessError("SKU và tên biến thể không được để trống.")
+    if fetch_one("SELECT id FROM product_variants WHERE UPPER(sku) = %s", (clean_sku,)):
+        raise AdminBusinessError(f"SKU biến thể '{clean_sku}' đã tồn tại.")
+
+    row = execute_sql(
+        """
+        INSERT INTO product_variants (product_id, sku, variant_label, mount_code, price, stock)
+        VALUES (%s, %s, %s, %s, %s, %s)
+        RETURNING id
+        """,
+        (product_id, clean_sku, variant_label.strip(), mount_code.strip(), max(0, int(price)), max(0, int(stock))),
+    )
+    return int(row["id"])
 
 
 def delete_product(product_id: int) -> None:

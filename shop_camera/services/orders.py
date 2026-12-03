@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from shop_camera.db import fetch_all, fetch_one, get_conn
-from shop_camera.services.cart import _calc_shipping_and_deposit
+from shop_camera.services.cart import _calc_shipping_and_deposit, parse_cart_key
 
 
 class OrderError(ValueError):
@@ -68,14 +68,19 @@ def create_order(
             subtotal = 0
             prepared_lines: list[dict[str, Any]] = []
 
-            for pid in sorted(cart_quantities.keys()):
-                qty = int(cart_quantities[pid])
+            for raw_key in sorted(cart_quantities.keys(), key=str):
+                pair = parse_cart_key(raw_key)
+                if not pair:
+                    raise OrderError("Mã sản phẩm trong giỏ hàng không hợp lệ.")
+                pid, vid = pair
+                qty = int(cart_quantities[raw_key])
                 if qty <= 0:
                     raise OrderError("Số lượng đặt mua phải lớn hơn 0.")
 
                 cur.execute(
                     """
-                    SELECT id, sku, name, price, stock, condition, warranty_months, is_active
+                    SELECT id, sku, name, price, stock, condition, warranty_months, is_active,
+                           is_contact_only, gifts_json
                     FROM products
                     WHERE id = %s
                     FOR UPDATE
@@ -85,16 +90,39 @@ def create_order(
                 product = cur.fetchone()
                 if not product or not product["is_active"]:
                     raise OrderError(f"Sản phẩm #{pid} không tồn tại hoặc đã ngừng kinh doanh.")
+                if product.get("is_contact_only"):
+                    raise OrderError(f"Sản phẩm '{product['name']}' là hàng Liên hệ đặt trước, không đặt mua trực tiếp.")
 
-                if int(product["stock"]) < qty:
+                unit_price = int(product["price"])
+                variant_label = ""
+                if vid is not None:
+                    cur.execute(
+                        """
+                        SELECT id, product_id, variant_label, price, stock, is_active
+                        FROM product_variants
+                        WHERE id = %s FOR UPDATE
+                        """,
+                        (vid,),
+                    )
+                    variant = cur.fetchone()
+                    if not variant or variant["product_id"] != pid or not variant["is_active"]:
+                        raise OrderError("Phiên bản sản phẩm không tồn tại.")
+                    if int(variant["stock"]) < qty:
+                        raise OrderError(
+                            f"Phiên bản '{variant['variant_label']}' chỉ còn {variant['stock']} chiếc."
+                        )
+                    cur.execute("UPDATE product_variants SET stock = stock - %s WHERE id = %s", (qty, vid))
+                    unit_price = int(variant["price"])
+                    variant_label = variant["variant_label"]
+                elif int(product["stock"]) < qty:
                     raise OrderError(
                         f"Sản phẩm '{product['name']}' chỉ còn {product['stock']} trong kho "
                         f"(yêu cầu {qty})."
                     )
 
-                # Trừ tồn kho
+                # Trừ tồn kho tổng (an toàn với cả trường hợp dùng variant)
                 cur.execute(
-                    "UPDATE products SET stock = stock - %s WHERE id = %s",
+                    "UPDATE products SET stock = GREATEST(0, stock - %s) WHERE id = %s",
                     (qty, pid),
                 )
 
@@ -128,10 +156,12 @@ def create_order(
                         prepared_lines.append(
                             {
                                 "product_id": pid,
+                                "variant_id": vid,
+                                "variant_label": variant_label,
                                 "unit_id": unit["id"] if unit else None,
                                 "name": product["name"],
                                 "serial": unit["serial_number"] if unit else "",
-                                "unit_price": int(product["price"]),
+                                "unit_price": unit_price,
                                 "quantity": 1,
                                 "warranty_months": int(product["warranty_months"]),
                             }
@@ -140,16 +170,18 @@ def create_order(
                     prepared_lines.append(
                         {
                             "product_id": pid,
+                            "variant_id": vid,
+                            "variant_label": variant_label,
                             "unit_id": None,
                             "name": product["name"],
                             "serial": "",
-                            "unit_price": int(product["price"]),
+                            "unit_price": unit_price,
                             "quantity": qty,
                             "warranty_months": int(product["warranty_months"]),
                         }
                     )
 
-                subtotal += int(product["price"]) * qty
+                subtotal += unit_price * qty
 
             shipping_fee, deposit_amount = _calc_shipping_and_deposit(
                 subtotal, delivery_method=delivery_method, payment_method=payment_method
@@ -188,15 +220,18 @@ def create_order(
                 cur.execute(
                     """
                     INSERT INTO order_items (
-                        order_id, product_id, unit_id, product_name_snapshot,
+                        order_id, product_id, variant_id, unit_id,
+                        product_name_snapshot, variant_label_snapshot,
                         serial_snapshot, unit_price, quantity, warranty_months
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     (
                         order_id,
                         line["product_id"],
+                        line.get("variant_id"),
                         line["unit_id"],
                         line["name"],
+                        line.get("variant_label", ""),
                         serial_val,
                         line["unit_price"],
                         line["quantity"],
@@ -367,6 +402,11 @@ def transition_order_status(
                         "UPDATE products SET stock = stock + %s WHERE id = %s",
                         (item["quantity"], item["product_id"]),
                     )
+                    if item.get("variant_id"):
+                        cur.execute(
+                            "UPDATE product_variants SET stock = stock + %s WHERE id = %s",
+                            (item["quantity"], item["variant_id"]),
+                        )
                     if item["unit_id"]:
                         cur.execute(
                             "UPDATE product_units SET status = 'available' WHERE id = %s",
@@ -441,3 +481,34 @@ def transition_order_status(
             )
 
             return dict(updated)
+
+
+def assign_order_item_serial(
+    *,
+    order_id: int,
+    item_id: int,
+    serial_number: str,
+) -> str:
+    """Gán hoặc cập nhật mã Serial Number thực tế cho 1 dòng sản phẩm trong đơn hàng (UC09)."""
+    sn = (serial_number or "").strip().upper()
+    if not sn:
+        raise OrderError("Vui lòng nhập số Serial hợp lệ.")
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id FROM order_items WHERE id = %s AND order_id = %s",
+                (item_id, order_id),
+            )
+            if cur.fetchone() is None:
+                raise OrderError("Không tìm thấy sản phẩm trong đơn hàng.")
+
+            cur.execute(
+                "UPDATE order_items SET serial_snapshot = %s WHERE id = %s",
+                (sn, item_id),
+            )
+            cur.execute(
+                "UPDATE warranties SET serial_number = %s WHERE order_item_id = %s",
+                (sn, item_id),
+            )
+            return sn

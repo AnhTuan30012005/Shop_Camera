@@ -22,8 +22,20 @@
                 <tbody>
                     {% for item in items %}
                     <tr>
-                        <td class="fw-semibold">{{ item.product_name_snapshot }}</td>
-                        <td><code>{{ item.serial_snapshot }}</code></td>
+                        <td>
+                            <div class="fw-semibold">{{ item.product_name_snapshot }}</div>
+                            {% if item.variant_label_snapshot %}
+                            <small class="text-muted">{{ item.variant_label_snapshot }}</small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <form method="POST" action="{{ url_for('admin.assign_serial', order_id=order.id) }}" class="d-flex gap-1 align-items-center">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="item_id" value="{{ item.id }}">
+                                <input type="text" name="serial_number" value="{{ item.serial_snapshot }}" class="form-control form-control-sm font-monospace" style="min-width: 145px;" placeholder="Nhập Serial">
+                                <button type="submit" class="btn btn-outline-primary btn-sm">Gán</button>
+                            </form>
+                        </td>
                         <td class="text-end">{{ item.unit_price | vnd }}</td>
                         <td class="text-center">{{ item.quantity }}</td>
                         <td class="text-end fw-bold text-danger">{{ (item.unit_price * item.quantity) | vnd }}</td>
