@@ -183,6 +183,10 @@ class ProductForm(FlaskForm):
         validators=[Optional()],
     )
     description = TextAreaField("Mô tả chi tiết", validators=[Optional()])
+    video_url = StringField(
+        "Link Video YouTube/Preview",
+        validators=[Optional(), Length(max=500)],
+    )
     image = FileField(
         "Ảnh đại diện sản phẩm",
         validators=[

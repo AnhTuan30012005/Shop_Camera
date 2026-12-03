@@ -26,7 +26,7 @@
         <div class="col-lg-5">
             <div class="border rounded-3 bg-light p-4 text-center d-flex align-items-center justify-content-center" style="min-height: 360px;">
                 {% if product.image_filename %}
-                <img src="{{ product_img_url(product.image_filename) }}"
+                <img id="main-product-photo" src="{{ product_img_url(product.image_filename) }}"
                      alt="{{ product.name }}" class="img-fluid" style="max-height: 320px; object-fit: contain;">
                 {% else %}
                 <div class="text-secondary py-5">
@@ -37,13 +37,33 @@
             </div>
 
             {% if images and images|length > 1 %}
-            <div class="d-flex flex-wrap gap-2 mt-2">
+            <div class="d-flex flex-wrap gap-2 mt-2" role="group" aria-label="Thư viện ảnh sản phẩm">
                 {% for img in images %}
-                <div class="border rounded p-1 bg-white" style="width: 68px; height: 68px;">
-                    <img src="{{ product_img_url(img.image_filename) }}"
-                         alt="{{ product.name }}" class="w-100 h-100" style="object-fit: contain;">
-                </div>
+                {% set thumb_raw = img.get('filename') or img.get('image_filename') %}
+                {% if thumb_raw %}
+                {% set thumb_url = product_img_url(thumb_raw) %}
+                <button type="button"
+                        class="gallery-thumb-btn {% if loop.first %}active{% endif %}"
+                        data-thumb-src="{{ thumb_url }}"
+                        aria-pressed="{{ 'true' if loop.first else 'false' }}"
+                        aria-label="Xem ảnh {{ loop.index }} của {{ product.name }}">
+                    <img src="{{ thumb_url }}" alt="{{ product.name }} - ảnh {{ loop.index }}" class="w-100 h-100" style="object-fit: contain;">
+                </button>
+                {% endif %}
                 {% endfor %}
+            </div>
+            {% endif %}
+
+            {% set embed_video = youtube_embed_url(product.get('video_url')) %}
+            {% if embed_video %}
+            <div class="mt-3">
+                <div class="small fw-bold mb-2"><i class="bi bi-youtube text-danger me-1"></i>Video Đánh giá / Trên tay Thiết bị</div>
+                <div class="video-preview-shell" id="product-video-box" data-embed-url="{{ embed_video }}">
+                    <button type="button" class="video-poster-trigger" id="play-product-video-btn" aria-label="Phát video giới thiệu {{ product.name }}">
+                        <span class="video-play-circle"><i class="bi bi-play-fill"></i></span>
+                        <span class="fw-semibold small">Bấm để xem Video giới thiệu sản phẩm</span>
+                    </button>
+                </div>
             </div>
             {% endif %}
 
@@ -398,6 +418,36 @@
             }
         });
     });
+
+    const mainPhoto = document.getElementById("main-product-photo");
+    const thumbBtns = Array.from(document.querySelectorAll(".gallery-thumb-btn"));
+    thumbBtns.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+            const src = btn.getAttribute("data-thumb-src");
+            if (mainPhoto && src) mainPhoto.src = src;
+            thumbBtns.forEach(function (b) {
+                const on = b === btn;
+                b.classList.toggle("active", on);
+                b.setAttribute("aria-pressed", on ? "true" : "false");
+            });
+        });
+    });
+
+    const playBtn = document.getElementById("play-product-video-btn");
+    const videoBox = document.getElementById("product-video-box");
+    if (playBtn && videoBox) {
+        playBtn.addEventListener("click", function () {
+            const url = videoBox.getAttribute("data-embed-url");
+            if (!url) return;
+            const iframe = document.createElement("iframe");
+            iframe.src = url + (url.indexOf("?") >= 0 ? "&" : "?") + "autoplay=1";
+            iframe.title = "Video giới thiệu sản phẩm";
+            iframe.className = "w-100 h-100 border-0";
+            iframe.setAttribute("allow", "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture");
+            iframe.setAttribute("allowfullscreen", "true");
+            videoBox.replaceChildren(iframe);
+        });
+    }
 })();
 </script>
 {% endblock %}

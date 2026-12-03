@@ -44,7 +44,7 @@ def list_brands() -> list[dict[str, Any]]:
         FROM brands b
         LEFT JOIN products p ON p.brand_id = b.id AND p.is_active = TRUE
         GROUP BY b.id
-        ORDER BY b.name ASC
+        ORDER BY product_count DESC, b.name ASC
         """
     )
 
@@ -58,7 +58,7 @@ def list_categories() -> list[dict[str, Any]]:
         FROM categories c
         LEFT JOIN products p ON p.category_id = c.id AND p.is_active = TRUE
         GROUP BY c.id
-        ORDER BY c.id ASC
+        ORDER BY product_count DESC, c.id ASC
         """
     )
 
@@ -89,6 +89,7 @@ def search_products(
     origin_type: str = "",
     min_price: int | None = None,
     max_price: int | None = None,
+    has_video: bool = False,
     sort: str = "newest",
     page: int = 1,
     per_page: int = 12,
@@ -138,6 +139,9 @@ def search_products(
     if max_price is not None:
         clauses.append("p.price <= %s")
         params.append(max_price)
+
+    if has_video:
+        clauses.append("p.video_url <> ''")
 
     if stock_filter == "in_stock":
         clauses.append("p.stock > 2")

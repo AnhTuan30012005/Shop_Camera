@@ -177,6 +177,7 @@ def add_product():
                     "gifts_json": form.gifts_json.data,
                     "specs": form.specs_json.data,
                     "description": form.description.data or "",
+                    "video_url": (form.video_url.data or "").strip(),
                     "image_filename": image_filename,
                     "serial_number": form.serial_number.data,
                     "shutter_count": form.shutter_count.data,
@@ -235,6 +236,7 @@ def edit_product(product_id: int):
                     "gifts_json": form.gifts_json.data,
                     "specs": form.specs_json.data,
                     "description": form.description.data or "",
+                    "video_url": (form.video_url.data or "").strip(),
                     "image_filename": image_filename,
                 },
             )

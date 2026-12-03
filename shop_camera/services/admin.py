@@ -179,9 +179,9 @@ def create_product(data: dict[str, Any]) -> int:
                     sku, name, slug, brand_id, category_id, product_type,
                     condition, condition_percent, origin_type, test_days,
                     mount_type, price, original_price, stock, warranty_months,
-                    is_contact_only, gifts_json, specs, description, image_filename, is_active
+                    is_contact_only, gifts_json, specs, description, video_url, image_filename, is_active
                 ) VALUES (
-                    %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s, TRUE
+                    %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s, %s, TRUE
                 ) RETURNING id
                 """,
                 (
@@ -204,6 +204,7 @@ def create_product(data: dict[str, Any]) -> int:
                     json.dumps(gifts_obj, ensure_ascii=False),
                     json.dumps(specs_obj, ensure_ascii=False),
                     data.get("description", "").strip(),
+                    (data.get("video_url") or "").strip(),
                     data.get("image_filename", ""),
                 ),
             )
@@ -271,6 +272,7 @@ def update_product(product_id: int, data: dict[str, Any]) -> None:
         json.dumps(gifts_obj, ensure_ascii=False),
         json.dumps(specs_obj, ensure_ascii=False),
         data.get("description", "").strip(),
+        (data.get("video_url") or "").strip(),
     ]
 
     if data.get("image_filename"):
@@ -286,7 +288,7 @@ def update_product(product_id: int, data: dict[str, Any]) -> None:
             condition = %s, condition_percent = %s, origin_type = %s, test_days = %s,
             mount_type = %s, price = %s, original_price = %s, stock = %s, warranty_months = %s,
             is_contact_only = %s, gifts_json = %s::jsonb, specs = %s::jsonb,
-            description = %s {image_clause}
+            description = %s, video_url = %s {image_clause}
         WHERE id = %s
         """,
         tuple(params),

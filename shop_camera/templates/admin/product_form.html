@@ -94,6 +94,10 @@
                     {{ form.description(class="form-control", rows="3") }}
                 </div>
                 <div class="mb-3">
+                    <label class="form-label fw-bold">{{ form.video_url.label.text }}</label>
+                    {{ form.video_url(class="form-control", placeholder="https://www.youtube.com/watch?v=... hoặc embed URL") }}
+                </div>
+                <div class="mb-3">
                     <label class="form-label fw-bold">{{ form.image.label.text }}</label>
                     {{ form.image(class="form-control") }}
                 </div>

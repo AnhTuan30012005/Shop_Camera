@@ -100,12 +100,15 @@ def api_instant_search():
     result = search_products(q=q, page=1, per_page=6)
     items = []
     for p in result["items"]:
-        img = str(p.get("image_filename") or "").strip().lstrip("/")
-        image_url = (
-            url_for("static", filename=img)
-            if img.startswith("img/")
-            else (url_for("static", filename=f"uploads/{img}") if img else "")
-        )
+        img = str(p.get("image_filename") or "").strip()
+        if img.startswith(("http://", "https://")):
+            image_url = img
+        elif img.lstrip("/").startswith("img/"):
+            image_url = url_for("static", filename=img.lstrip("/"))
+        elif img:
+            image_url = url_for("static", filename=f"uploads/{img.lstrip('/')}")
+        else:
+            image_url = ""
         items.append(
             {
                 "id": p["id"],
@@ -116,6 +119,7 @@ def api_instant_search():
                 "mount_type": p["mount_type"],
                 "brand_name": p["brand_name"],
                 "condition": p["condition"],
+                "video_url": p.get("video_url", ""),
                 "image_url": image_url,
             }
         )

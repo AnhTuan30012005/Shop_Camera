@@ -733,3 +733,86 @@ body {
     font-weight: 700;
     font-size: 0.84rem;
 }
+
+/* shadcn / UI Pro Max: Gallery thumbnails, Click-to-Play Video Preview & Reduced Motion */
+.gallery-thumb-btn {
+    width: 68px;
+    height: 68px;
+    padding: 4px;
+    border-radius: 8px;
+    border: 1.5px solid var(--border);
+    background: #ffffff;
+    cursor: pointer;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.gallery-thumb-btn:hover {
+    border-color: var(--foreground);
+}
+
+.gallery-thumb-btn.active,
+.gallery-thumb-btn[aria-pressed="true"] {
+    border-color: var(--retail-red);
+    box-shadow: inset 0 0 0 1px var(--retail-red);
+}
+
+.video-preview-shell {
+    position: relative;
+    border-radius: var(--radius);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: #0f172a;
+    aspect-ratio: 16 / 9;
+}
+
+.video-poster-trigger {
+    width: 100%;
+    height: 100%;
+    border: none;
+    background: radial-gradient(circle at 50% 45%, #1e293b 0%, #090d16 100%);
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    cursor: pointer;
+    padding: 1rem;
+}
+
+.video-play-circle {
+    width: 58px;
+    height: 58px;
+    border-radius: 999px;
+    background: var(--retail-red);
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.45rem;
+    box-shadow: 0 8px 24px rgba(215, 0, 24, 0.35);
+    transition: transform 0.16s ease, background-color 0.16s ease;
+}
+
+.video-poster-trigger:hover .video-play-circle {
+    transform: scale(1.06);
+    background: var(--retail-red-hover);
+}
+
+.cursor-pointer {
+    cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
