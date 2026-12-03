@@ -786,3 +786,328 @@ def _seed_camera_enhancements(cur) -> None:
         ON CONFLICT (ticket_code) DO NOTHING
         """
     )
+
+    _enrich_catalog_media_and_specs(cur)
+
+
+def _enrich_catalog_media_and_specs(cur) -> None:
+    """Bổ sung ảnh thực tế cục bộ, thông số kỹ thuật 8–11 dòng chuẩn hãng và mô tả chi tiết cho toàn bộ 15 SKU."""
+    enrichment: dict[str, dict] = {
+        "SN-A7M4-NEW": {
+            "image": "img/products/sony-a7m4.jpg",
+            "highlights": [
+                "Cảm biến Full-Frame BSI CMOS 33.0MP + BIONZ XR thế hệ mới",
+                "Quay 4K 60p 10-bit 4:2:2 S-Log3 / S-Cinetone chuyên nghiệp",
+                "Lấy nét Real-time Eye AF 759 điểm pha cho Người, Động vật & Chim",
+                "Chống rung 5 trục trong thân máy IBIS 5.5 stops",
+            ],
+            "specs": {
+                "Cảm biến": "33.0MP Full-Frame Exmor R BSI CMOS",
+                "Bộ xử lý": "BIONZ XR",
+                "Ngàm ống kính": "Sony E-mount",
+                "Chống rung IBIS": "5 trục · Hiệu quả 5.5 stops",
+                "Hệ thống lấy nét": "759 điểm lấy nét pha · Real-time Eye AF",
+                "Quay video": "4K 30p (oversample 7K) · 4K 60p (Super 35) 10-bit 4:2:2",
+                "Kính ngắm & Màn hình": "EVF OLED 3.69M điểm · LCD xoay lật 3.0 inch cảm ứng",
+                "Thẻ nhớ & Pin": "1x CFexpress Type A/SD + 1x SD UHS-II · Pin NP-FZ100 (~580 shot)",
+                "Trọng lượng": "658g (gồm pin và thẻ nhớ)",
+                "Trong hộp gồm có": "Thân máy Sony A7 IV, Pin NP-FZ100, Cáp USB-C, Dây đeo, Nắp body",
+            },
+            "desc": "Sony Alpha A7 IV là mẫu máy ảnh Hybrid tiêu chuẩn cho cả nhiếp ảnh thương mại lẫn quay phim 4K 10-bit. Bảo hành chính hãng Sony Việt Nam 24 tháng, hỗ trợ kiểm tra số shot bằng 0 và cân nét miễn phí tại Showroom.",
+        },
+        "SN-A7M3-USED-01": {
+            "image": "img/products/sony-a7m3.jpg",
+            "highlights": [
+                "Kiểm định ngoại hình đẹp 98% · Shutter Count xác thực ~12k shot",
+                "Cảm biến Full-Frame 24.2MP khử nhiễu ISO thấp sáng vượt trội",
+                "Bao test lỗi 1 đổi 1 trong 30 ngày · Bảo hành toàn diện 6 tháng",
+            ],
+            "specs": {
+                "Cảm biến": "24.2MP Full-Frame Exmor R BSI CMOS",
+                "Dải ISO": "100 - 51.200 (mở rộng 50 - 204.800)",
+                "Lấy nét": "693 điểm pha phủ 93% khung hình · Eye AF",
+                "Chống rung IBIS": "5 trục 5.0 stops",
+                "Chụp liên tiếp": "10 khung hình/giây (Buffer lớn)",
+                "Quay video": "4K 30p (Full-frame đọc toàn pixel) · S-Log3 / HLG",
+                "Khe thẻ nhớ": "2 khe SD (1 khe UHS-II)",
+                "Pin & Trọng lượng": "NP-FZ100 (~710 shot) · 650g",
+                "Tình trạng kiểm định": "Ngoại hình 98%, cảm biến sạch không điểm chết",
+            },
+            "desc": "Sony Alpha A7 III đã qua kiểm định kỹ thuật 18 bước tại Shop_Camera. Cam kết nguyên zin chưa sửa chữa, đi kèm đầy đủ pin zin, sạc và gói vệ sinh cảm biến miễn phí định kỳ.",
+        },
+        "SN-FE2470GM2-NEW": {
+            "image": "img/products/sony-2470gm2.jpg",
+            "highlights": [
+                "Ống kính G Master II nhẹ nhất phân khúc 24-70mm f/2.8 (chỉ 695g)",
+                "4 mô-tơ XD Linear bắt nét siêu nhanh, êm tuyệt đối khi quay phim",
+                "Lớp phủ Nano AR II hạn chế lóe sáng & viền tím tối đa",
+            ],
+            "specs": {
+                "Tiêu cự": "24-70mm (Full-Frame Sony E)",
+                "Khẩu độ": "f/2.8 - f/22 (11 lá khẩu tròn)",
+                "Cấu trúc quang học": "20 thấu kính / 15 nhóm (2 XA, 3 Aspherical, 2 ED, 2 Super ED)",
+                "Động cơ lấy nét": "4x XD Linear Motors",
+                "Khoảng cách lấy nét gần nhất": "0.21m (tại 24mm) / 0.30m (tại 70mm)",
+                "Đường kính Filter": "82mm",
+                "Tính năng thân ống": "Vòng khẩu vật lý (Click/De-click) · Công tắc Zoom Smoothness",
+                "Trọng lượng": "695g",
+                "Trong hộp gồm có": "Ống kính, Hood ALC-SH168, Túi đựng chính hãng Sony, Nắp trước/sau",
+            },
+            "desc": "Sony FE 24-70mm f/2.8 GM II thế hệ thứ 2 mang lại độ sắc nét tiệm cận ống kính Fix trên toàn dải tiêu cự zoom, trọng lượng giảm 22% so với đời đầu.",
+        },
+        "SG-35F14-E-USED": {
+            "image": "img/products/sigma-35f14-art.jpg",
+            "highlights": [
+                "Thấu kính Art thiết kế thuần Mirrorless cho ngàm Sony E (nhẹ 640g)",
+                "11 lá khẩu tròn cho bokeh mượt mà, kiểm soát quang sai tối ưu",
+                "Kiểm định thấu kính sạch không mốc rễ · Bao test 30 ngày",
+            ],
+            "specs": {
+                "Tiêu cự & Khẩu độ": "35mm f/1.4 - f/16 (Full-Frame)",
+                "Ngàm tương thích": "Sony E-mount",
+                "Cấu trúc quang học": "15 thấu kính / 11 nhóm (SLD, ELD, FLD, Aspherical)",
+                "Số lá khẩu": "11 lá khẩu tròn",
+                "Động cơ lấy nét": "Stepping Motor (STM) êm & mượt",
+                "Khoảng cách lấy nét gần nhất": "30cm",
+                "Đường kính Filter": "67mm",
+                "Trọng lượng": "640g · Có gioăng kháng thời tiết",
+            },
+            "desc": "Sigma 35mm f/1.4 DG DN Art phiên bản Cũ 99% gần như mới, vòng khẩu De-click và khóa Iris Lock đầy đủ, lý tưởng cho chụp đường phố, sự kiện và chân dung môi trường.",
+        },
+        "FJ-XT5-NEW": {
+            "image": "img/products/fujifilm-xt5.jpg",
+            "highlights": [
+                "Cảm biến 40.2MP X-Trans CMOS 5 HR chi tiết siêu cao · Pixel Shift 160MP",
+                "Thiết kế cổ điển 3 vòng xoay cơ học tốc độ/ISO/bù trừ sáng đặc trưng",
+                "Quay video 6.2K/30p 10-bit · 19 giả lập màu phim Film Simulation",
+            ],
+            "specs": {
+                "Cảm biến": "40.2MP APS-C X-Trans CMOS 5 HR BSI",
+                "Bộ xử lý": "X-Processor 5",
+                "Ngàm ống kính": "Fujifilm X-mount",
+                "Chống rung IBIS": "5 trục lên đến 7.0 stops",
+                "Tốc độ chụp liên tiếp": "15 fps (Cơ) · 20 fps (Điện tử 1.29x crop)",
+                "Quay video": "6.2K/30p 4:2:2 10-bit · 4K/60p · F-Log2",
+                "Kính ngắm & Màn hình": "EVF OLED 3.69M điểm · LCD lật 3 chiều 3.0 inch",
+                "Pin & Thẻ nhớ": "2 khe SD UHS-II · Pin NP-W235 (~740 tấm Eco)",
+                "Trọng lượng": "557g (gồm pin và thẻ nhớ)",
+                "Trong hộp gồm có": "Thân máy Fujifilm X-T5 Silver, Pin NP-W235, Adapter sạc USB, Dây đeo",
+            },
+            "desc": "Fujifilm X-T5 Silver kết hợp vẻ đẹp máy phim hoài cổ với sức mạnh cảm biến 40.2MP và chống rung 7 stops, tối ưu cho nhiếp ảnh phong cảnh, đời thường và du lịch.",
+        },
+        "FJ-XF35F14-USED": {
+            "image": "img/products/fujinon-35f14.jpg",
+            "highlights": [
+                "Ống kính 'Huyền thoại' Fujifilm với chất ảnh 3D Pop & màu sắc giàu cảm xúc",
+                "Siêu nhỏ gọn chỉ 187g — Cân bằng hoàn hảo trên thân X-T5 / X-E4 / X-Pro",
+            ],
+            "specs": {
+                "Tiêu cự quy đổi": "35mm (tương đương ~53mm trên Full-Frame)",
+                "Khẩu độ": "f/1.4 - f/16 (7 lá khẩu)",
+                "Cấu trúc quang học": "8 thấu kính / 6 nhóm (1 thấu kính phi cầu đúc thủy tinh)",
+                "Đường kính Filter": "52mm",
+                "Khoảng cách lấy nét gần nhất": "28cm",
+                "Trọng lượng": "187g · Hood kim loại vuông zin",
+            },
+            "desc": "Fujinon XF 35mm f/1.4 R bản cũ tuyển chọn 96%, thấu kính trước sau trong vắt không trầy xước, tặng kèm hood kim loại và nắp đậy cao su zin.",
+        },
+        "CN-R6M2-NEW": {
+            "image": "img/products/canon-r6m2.jpg",
+            "highlights": [
+                "Tốc độ chụp điện tử 40 fps không blackout · RAW Burst pre-shooting",
+                "Quay 4K 60p không crop (oversampled từ 6K) + Canon Log 3 10-bit",
+                "Dual Pixel CMOS AF II nhận diện thông minh Ngựa, Tàu hỏa, Máy bay & Người",
+            ],
+            "specs": {
+                "Cảm biến": "24.2MP Full-Frame CMOS thế hệ mới",
+                "Bộ xử lý": "DIGIC X",
+                "Ngàm ống kính": "Canon RF-mount",
+                "Chống rung IBIS": "5 trục lên đến 8.0 stops (kết hợp IS ống kính)",
+                "Hệ thống lấy nét": "Dual Pixel CMOS AF II (1.053 vùng AI tracking)",
+                "Tốc độ chụp": "40 fps (Màn trập điện tử) · 12 fps (Màn trập cơ)",
+                "Quay video": "4K 60p (oversample 6K toàn cảm biến) · Full HD 180p · C-Log 3",
+                "Kính ngắm & Màn hình": "EVF OLED 3.69M điểm 120Hz · LCD xoay lật 3.15 inch",
+                "Pin & Trọng lượng": "Pin LP-E6NH (~760 shot) · 2 khe SD UHS-II · 588g (thân máy)",
+            },
+            "desc": "Canon EOS R6 Mark II Chính hãng LBM — cỗ máy tốc độ toàn diện cho phóng sự, thể thao, tiệc cưới và sản xuất video chuyên nghiệp.",
+        },
+        "CN-RF50F18-NEW": {
+            "image": "img/products/canon-rf50f18.jpg",
+            "highlights": [
+                "Ống kính chân dung 'Ngon - Bổ - Rẻ' không thể thiếu trên hệ Canon RF",
+                "Nhỏ gọn chỉ 160g, lấy nét gần 30cm (phóng đại 0.25x)",
+            ],
+            "specs": {
+                "Tiêu cự & Khẩu độ": "50mm f/1.8 - f/22",
+                "Ngàm tương thích": "Canon RF-mount (Full-Frame & APS-C)",
+                "Cấu trúc quang học": "6 thấu kính / 5 nhóm (1 thấu kính PMo phi cầu)",
+                "Động cơ lấy nét": "STM êm ái",
+                "Đường kính Filter": "43mm",
+                "Trọng lượng": "160g",
+            },
+            "desc": "Canon RF 50mm f/1.8 STM cho chất ảnh sắc nét, xóa phông tự nhiên, tích hợp vòng điều khiển Control Ring tùy chỉnh trực tiếp khẩu/ISO.",
+        },
+        "NK-Z6II-KIT": {
+            "image": "img/products/nikon-z6ii-kit.jpg",
+            "highlights": [
+                "Combo sẵn Body Full-Frame Nikon Z6 II + Ống kính Z 24-70mm f/4 S sắc nét",
+                "Bộ xử lý kép Dual EXPEED 6 · Thân máy hợp kim Magiê kháng thời tiết",
+                "2 khe thẻ CFexpress Type B & SD UHS-II",
+            ],
+            "specs": {
+                "Cảm biến": "24.5MP Full-Frame BSI CMOS",
+                "Bộ xử lý": "Dual EXPEED 6 (kép)",
+                "Ngàm & Lens kèm": "Nikon Z · Nikkor Z 24-70mm f/4 S",
+                "Chống rung IBIS": "5 trục trong thân máy",
+                "Lấy nét": "Hybrid AF 273 điểm · Eye-Detection người & động vật",
+                "Quay video": "4K UHD 60p · Xuất 10-bit N-Log HDMI",
+                "Chụp liên tiếp": "14 khung hình/giây",
+                "Pin & Thẻ nhớ": "EN-EL15c (sạc USB-C) · 1x CFexpress B + 1x SD UHS-II",
+            },
+            "desc": "Combo Nikon Z6 II kèm Nikkor Z 24-70mm f/4 S tối ưu chi phí cho người chuyển lên Full-Frame, đáp ứng mọi nhu cầu từ du lịch đến dịch vụ chuyên nghiệp.",
+        },
+        "PD-SLIDE-LITE-BLK": {
+            "image": "img/products/peak-design-slide.jpg",
+            "highlights": [
+                "Khóa tháo lắp nhanh Anchor Link chịu tải đến 90kg an toàn tuyệt đối",
+                "Bản dây nylon 32mm mịn hai mặt, đổi chiều đeo cổ / chéo nhanh 1 chạm",
+            ],
+            "specs": {
+                "Chất liệu": "Nylon dệt mượt chuẩn dây an toàn · Khóa nhôm anodized",
+                "Chiều dài điều chỉnh": "99cm - 145cm · Bản rộng 32mm",
+                "Tải trọng tối đa": "90kg (hệ Anchor V4)",
+                "Phụ kiện đi kèm": "4x Anchor Links V4, Đế gắn tripod Anchor Mount, Khóa lục giác",
+            },
+            "desc": "Peak Design Slide Lite V3 là dây đeo đa năng nhỏ gọn chuẩn mực cho dòng Mirrorless, thao tác rút gọn/mở rộng độ dài chỉ bằng một ngón tay.",
+        },
+        "CN-R50V-NEW": {
+            "image": "img/products/canon-r50v.jpg",
+            "highlights": [
+                "Thiết kế 'Video-First' EOS V Series: có đèn Tally REC & ren tripod quay dọc",
+                "Quay 4K 60p · 4K 30p oversampled 6K · Canon Log 3 10-bit 4:2:2 chuyên sâu",
+                "Siêu nhẹ chỉ 370g, hỗ trợ Livestream USB-C UVC cắm máy tính trực tiếp",
+            ],
+            "specs": {
+                "Cảm biến": "24.2MP APS-C CMOS",
+                "Bộ xử lý": "DIGIC X",
+                "Ngàm ống kính": "Canon RF / RF-S (chọn Body hoặc Kit Power Zoom 14-30mm)",
+                "Hệ thống lấy nét": "Dual Pixel CMOS AF II (4.503 điểm tĩnh / 3.713 vùng video)",
+                "Quay video": "4K 30p (6K oversample, không crop) · 4K 60p · Full HD 120p",
+                "Profile màu": "Canon Log 3 · XF-AVC S / XF-HEVC S (10-bit 4:2:2)",
+                "Màn hình LCD": "Cảm ứng xoay lật đa góc 3.0 inch (1.04M điểm)",
+                "Kết nối": "USB-C (Livestream UVC), Micro HDMI, Mic 3.5mm, Tai nghe 3.5mm, Wi-Fi",
+                "Trọng lượng": "~370g (thân máy tối giản không EVF chuyên vlog)",
+            },
+            "desc": "Canon EOS R50 V sinh ra cho Content Creator, TikToker & Vlogger: tích hợp nút quay mặt trước, cần gạt zoom ngay tay cầm và chuẩn màu Canon Log 3 10-bit.",
+        },
+        "LW-55TS-MULTI": {
+            "image": "img/products/laowa-55ts.jpg",
+            "highlights": [
+                "3 trong 1: Chụp kiến trúc Tilt (±10°) + Shift (±12mm) + Macro phóng đại 1:1",
+                "Tương thích cả Full-Frame và Medium Format (Fujifilm GFX)",
+                "Vòng xoay 90° / 360° linh hoạt, 15 lá khẩu cho tia sao sắc nét",
+            ],
+            "specs": {
+                "Tiêu cự & Khẩu độ": "55mm f/2.8 - f/22 (15 lá khẩu)",
+                "Góc nhìn": "62.7° (Phủ vòng tròn ảnh cực lớn)",
+                "Dịch chuyển Shift": "±12mm · Xoay trục Shift 90°",
+                "Nghiêng Tilt": "±10° · Xoay ngàm Mount 360°",
+                "Tỷ lệ Macro tối đa": "1:1 (Lấy nét gần nhất 27cm)",
+                "Cấu trúc quang học": "14 thấu kính / 11 nhóm",
+                "Đường kính Filter": "77mm (tích hợp sẵn)",
+                "Phiên bản ngàm hỗ trợ": "Sony E · Canon RF · Nikon Z",
+            },
+            "desc": "Venus Optics Laowa 55mm f/2.8 Tilt-Shift 1X Macro là ống kính độc nhất cho chụp kiến trúc dựng thẳng đường chân trời, chụp sản phẩm xóa méo phối cảnh và cận cảnh 1:1.",
+        },
+        "DJI-MINI5P-FMC": {
+            "image": "img/products/dji-mini5pro.jpg",
+            "highlights": [
+                "Siêu nhẹ dưới 249g nhưng sở hữu cảm biến lớn CMOS 1 inch 50MP",
+                "Tránh vật cản toàn hướng ban đêm nhờ cảm biến LiDAR thế hệ mới",
+                "Truyền hình ảnh O4+ xa 20km · Gimbal xoay dọc 225° quay Reels/TikTok",
+            ],
+            "specs": {
+                "Trọng lượng cất cánh": "< 249g (Không cần đăng ký phép nặng)",
+                "Cảm biến hình ảnh": "1-inch CMOS 50MP",
+                "Ống kính": "24mm f/1.8 (FOV 84°) + Chế độ Med-Tele 48mm",
+                "Quay video": "4K/60fps HDR · Slow-motion 4K/120fps 10-bit",
+                "Gimbal": "Chống rung 3 trục xoay linh hoạt 225° (True Vertical)",
+                "Cảm biến an toàn": "Tránh vật cản đa hướng + LiDAR hoạt động ban đêm",
+                "Pin & Truyền dẫn": "36 phút (Standard) / 52 phút (Plus) · DJI O4+ 20km · Bộ nhớ trong 42GB",
+            },
+            "desc": "Bộ DJI Mini 5 Pro Fly More Combo Plus đi kèm tay cầm tích hợp màn hình DJI RC 2, 3 pin thông minh, hub sạc hai chiều và túi đeo chống sốc chính hãng.",
+        },
+        "SKIN-X100VI-3M": {
+            "image": "img/products/skin-x100vi.jpg",
+            "highlights": [
+                "Phim 3M Cast cao cấp co giãn ôm khít đường cong body Fujifilm X100VI",
+                "Cắt Laser/CNC chuẩn xác từng nút xoay, bóc ra không để lại keo dính",
+            ],
+            "specs": {
+                "Chất liệu": "Vinyl 3M Cast chính hãng dày 0.18mm thoát khí rãnh kim cương",
+                "Tùy chọn vân": "Titanium Brushed · Đen nhám Carbon Matrix · Bạc cổ điển",
+                "Khả năng bảo vệ": "Chống trầy xước va quẹt nhẹ, tăng độ bám cầm tay",
+                "Bộ sản phẩm gồm": "1 bộ miếng dán full body + khăn cồn vệ sinh + nhíp định vị",
+            },
+            "desc": "Skin 3M bảo vệ thân máy Fujifilm X100VI giúp giữ lớp sơn zin như mới suốt quá trình sử dụng, hỗ trợ dán miễn phí trực tiếp khi mua tại Showroom Shop_Camera.",
+        },
+        "RC-GR4-MONO": {
+            "image": "img/products/ricoh-gr4-mono.jpg",
+            "highlights": [
+                "Cảm biến APS-C Monochrome 25.7MP chuyên biệt ảnh Đen Trắng (không mảng Bayer)",
+                "Tích hợp sẵn Kính lọc Đỏ (Red Contrast Filter) thay cho ND để đẩy tương phản mây/trời",
+                "Chống rung 5 trục IBIS 6 stops · Bộ nhớ trong 53GB · Bỏ túi chỉ 262g",
+            ],
+            "specs": {
+                "Cảm biến": "25.7MP APS-C BSI CMOS Đơn sắc (Monochrome)",
+                "Bộ xử lý": "GR Engine 7",
+                "Ống kính": "GR 18.3mm f/2.8 (tương đương 28mm Full-Frame)",
+                "Chống rung": "Shake Reduction (IBIS) 5 trục ~6 stops",
+                "Tính năng độc quyền": "Bộ lọc tương phản Đỏ vật lý · Snap Distance Priority",
+                "Lưu trữ & Màn hình": "Bộ nhớ trong 53GB + 1x microSD · LCD cảm ứng 3.0 inch",
+                "Kích thước & Trọng lượng": "109.4 × 61.1 × 32.7 mm · 262g (gồm pin)",
+            },
+            "desc": "Ricoh GR IV Monochrome Edition — phiên bản giới hạn sản xuất số lượng ít dành riêng cho tín đồ nhiếp ảnh đường phố Đen Trắng. Liên hệ Hotline 1900 6868 để đặt suất giữ hàng.",
+        },
+    }
+
+    for sku, data in enrichment.items():
+        cur.execute(
+            """
+            UPDATE products
+            SET image_filename = %s,
+                highlights_json = %s::jsonb,
+                specs = %s::jsonb,
+                description = %s
+            WHERE sku = %s
+            """,
+            (
+                data["image"],
+                json.dumps(data["highlights"], ensure_ascii=False),
+                json.dumps(data["specs"], ensure_ascii=False),
+                data["desc"],
+                sku,
+            ),
+        )
+
+    # Bổ sung đánh giá mẫu cho các máy nổi bật khác (nếu chưa có)
+    extra_reviews = [
+        ("CN-R50V-NEW", "Lê Hoàng Phúc", 5, "Quay dọc TikTok không cần đảo khung, Canon Log 3 chỉnh màu rất sạch, Shop tặng kèm thẻ nhớ dùng ngay."),
+        ("FJ-XT5-NEW", "Nguyễn Khánh Linh", 5, "Màu bạc ngoài đời đẹp hơn ảnh, cầm chụp Classic Neg cực thích, được nhân viên hướng dẫn setup nút bấm kỹ."),
+        ("LW-55TS-MULTI", "Phạm Gia Bảo", 5, "Chọn bản ngàm Sony E chụp nội thất kiến trúc dựng thẳng tường cực chuẩn, vòng tilt-shift xoay chắc tay."),
+        ("DJI-MINI5P-FMC", "Đặng Quốc Việt", 5, "Bay tối có LiDAR báo vật cản rất yên tâm, cảm biến 1 inch quay hoàng hôn giữ chi tiết vùng tối tốt."),
+    ]
+    for sku, author, rating, comment in extra_reviews:
+        cur.execute("SELECT id FROM products WHERE sku = %s", (sku,))
+        prod = cur.fetchone()
+        if prod:
+            cur.execute(
+                """
+                INSERT INTO product_reviews (product_id, reviewer_name, rating, comment)
+                SELECT %s, %s, %s, %s
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM product_reviews WHERE product_id = %s AND reviewer_name = %s
+                )
+                """,
+                (prod["id"], author, rating, comment, prod["id"], author),
+            )

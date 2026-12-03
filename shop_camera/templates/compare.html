@@ -19,6 +19,11 @@
                 <th style="min-width: 180px;">Thông số / Tiêu chí</th>
                 {% for p in products %}
                 <th style="min-width: 220px;">
+                    {% if p.image_filename %}
+                    <div class="mb-2 text-center bg-white rounded border p-2" style="height: 110px; display:flex; align-items:center; justify-content:center;">
+                        <img src="{{ product_img_url(p.image_filename) }}" alt="{{ p.name }}" style="max-height: 92px; max-width: 100%; object-fit: contain;">
+                    </div>
+                    {% endif %}
                     <a href="{{ url_for('shop.product_detail', product_id=p.id) }}" class="fw-bold text-decoration-none text-dark d-block mb-1">{{ p.name }}</a>
                     <div class="retail-price mb-2">{{ 'Liên hệ' if p.get('is_contact_only') or p.price == 0 else (p.price | vnd) }}</div>
                     <form method="POST" action="{{ url_for('shop.toggle_compare', product_id=p.id) }}">

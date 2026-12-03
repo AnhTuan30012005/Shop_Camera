@@ -98,19 +98,27 @@ def api_instant_search():
     if not q:
         return jsonify({"items": []})
     result = search_products(q=q, page=1, per_page=6)
-    items = [
-        {
-            "id": p["id"],
-            "name": p["name"],
-            "sku": p["sku"],
-            "price": p["price"],
-            "is_contact_only": bool(p.get("is_contact_only")),
-            "mount_type": p["mount_type"],
-            "brand_name": p["brand_name"],
-            "condition": p["condition"],
-        }
-        for p in result["items"]
-    ]
+    items = []
+    for p in result["items"]:
+        img = str(p.get("image_filename") or "").strip().lstrip("/")
+        image_url = (
+            url_for("static", filename=img)
+            if img.startswith("img/")
+            else (url_for("static", filename=f"uploads/{img}") if img else "")
+        )
+        items.append(
+            {
+                "id": p["id"],
+                "name": p["name"],
+                "sku": p["sku"],
+                "price": p["price"],
+                "is_contact_only": bool(p.get("is_contact_only")),
+                "mount_type": p["mount_type"],
+                "brand_name": p["brand_name"],
+                "condition": p["condition"],
+                "image_url": image_url,
+            }
+        )
     return jsonify({"items": items})
 
 

@@ -36,6 +36,16 @@ def create_app(config_class: type[Config] = Config, skip_db_init: bool = False) 
         except (ValueError, TypeError):
             return "0 đ"
 
+    @app.template_filter("product_img_url")
+    @app.template_global("product_img_url")
+    def product_img_url(filename: str | None) -> str:
+        if not filename:
+            return ""
+        clean = str(filename).strip().lstrip("/")
+        if clean.startswith("img/"):
+            return url_for("static", filename=clean)
+        return url_for("static", filename=f"uploads/{clean}")
+
     @app.context_processor
     def inject_globals():
         cart = session.get("cart", {})

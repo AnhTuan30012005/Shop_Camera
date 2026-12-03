@@ -617,7 +617,9 @@ def test_variants_reviews_contact_only_and_rma_routes(client, monkeypatch):
     monkeypatch.setattr(api_routes, "update_service_ticket", lambda tid, **kw: {"id": tid, "ticket_code": "RMA-API-8", "status": kw["status"]})
 
     assert client.get("/api/v1/products/instant?q=").get_json()["items"] == []
-    assert client.get("/api/v1/products/instant?q=Sony").get_json()["items"][0]["sku"] == "SN-A7M4-NEW"
+    inst_item = client.get("/api/v1/products/instant?q=Sony").get_json()["items"][0]
+    assert inst_item["sku"] == "SN-A7M4-NEW"
+    assert "image_url" in inst_item
     res_api_rma = client.post(
         "/api/v1/service-tickets",
         json={"customer_name": "API User", "customer_phone": "0909000111", "device_name": "Canon R50 V", "issue_description": "Kiểm tra"},
