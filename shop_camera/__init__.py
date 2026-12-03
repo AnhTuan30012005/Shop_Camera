@@ -2,7 +2,8 @@
 
 import atexit
 
-from flask import Flask, jsonify, render_template, request, session
+from flask import Flask, flash, jsonify, redirect, render_template, request, session, url_for
+from flask_wtf.csrf import CSRFError, CSRFProtect
 
 from shop_camera.config import Config
 from shop_camera.db import close_db_pool, fetch_one, init_db_pool, init_schema
@@ -11,15 +12,20 @@ from shop_camera.routes.api import api_bp
 from shop_camera.routes.shop import shop_bp
 from shop_camera.seed import seed_database
 
+csrf = CSRFProtect()
+
 
 def create_app(config_class: type[Config] = Config, skip_db_init: bool = False) -> Flask:
     """Khởi tạo và cấu hình ứng dụng Flask Shop_Camera."""
     app = Flask(__name__)
     app.config.from_object(config_class)
+    # Hiển thị JSON tiếng Việt có dấu thay vì mã escape \uXXXX (chuẩn Chương 3)
+    app.json.ensure_ascii = False
 
     if skip_db_init:
         app.config["SKIP_DB_POOL"] = True
 
+    csrf.init_app(app)
     init_db_pool(app)
     atexit.register(close_db_pool, app)
 
@@ -56,6 +62,22 @@ def create_app(config_class: type[Config] = Config, skip_db_init: bool = False) 
     app.register_blueprint(shop_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(api_bp)
+    # REST API dùng xác thực header X-API-Key nên miễn CSRF cookie form
+    csrf.exempt(api_bp)
+
+    @app.errorhandler(CSRFError)
+    def handle_csrf_error(error):
+        if request.path.startswith("/api/"):
+            return jsonify({"error": error.description}), 400
+        flash("Phiên biểu mẫu đã hết hạn hoặc thiếu CSRF token. Vui lòng thử lại.", "warning")
+        return redirect(request.referrer or url_for("shop.product_list"))
+
+    @app.errorhandler(400)
+    def handle_400(error):
+        msg = getattr(error, "description", "Dữ liệu yêu cầu không hợp lệ.")
+        if request.path.startswith("/api/"):
+            return jsonify({"error": msg}), 400
+        return render_template("error.html", code=400, message=msg), 400
 
     @app.errorhandler(404)
     def handle_404(error):
@@ -63,6 +85,13 @@ def create_app(config_class: type[Config] = Config, skip_db_init: bool = False) 
         if request.path.startswith("/api/"):
             return jsonify({"error": msg}), 404
         return render_template("error.html", code=404, message=msg), 404
+
+    @app.errorhandler(405)
+    def handle_405(error):
+        msg = "Phương thức HTTP không được hỗ trợ cho đường dẫn này."
+        if request.path.startswith("/api/"):
+            return jsonify({"error": msg}), 405
+        return render_template("error.html", code=405, message=msg), 405
 
     @app.errorhandler(500)
     def handle_500(error):

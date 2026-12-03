@@ -2,7 +2,7 @@
 
 from functools import wraps
 
-from flask import Blueprint, current_app, jsonify, render_template, request
+from flask import Blueprint, current_app, jsonify, render_template, request, url_for
 
 from shop_camera.db import check_db_health
 from shop_camera.services.admin import (
@@ -108,7 +108,11 @@ def api_create_product():
         pid = create_product(payload)
     except AdminBusinessError as exc:
         return jsonify({"error": str(exc)}), 400
-    return jsonify({"id": pid, "message": "Tạo sản phẩm thành công"}), 201
+    return (
+        jsonify({"id": pid, "message": "Tạo sản phẩm thành công"}),
+        201,
+        {"Location": url_for("api.api_product_detail", product_id=pid)},
+    )
 
 
 @api_bp.route("/api/v1/products/<int:product_id>", methods=["PUT"])
@@ -171,7 +175,11 @@ def api_create_order():
     except OrderError as exc:
         return jsonify({"error": str(exc)}), 400
 
-    return jsonify({"order": order}), 201
+    return (
+        jsonify({"order": order}),
+        201,
+        {"Location": url_for("api.api_order_detail", order_code=order["order_code"])},
+    )
 
 
 @api_bp.route("/api/v1/orders/<order_code>")

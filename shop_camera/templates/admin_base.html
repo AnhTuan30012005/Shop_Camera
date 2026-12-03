@@ -67,6 +67,7 @@
         <div class="p-3 border-top border-secondary d-grid gap-2">
             <a href="{{ url_for('shop.product_list') }}" class="btn btn-outline-light btn-sm">← Trang bán hàng</a>
             <form method="POST" action="{{ url_for('admin.logout') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                 <button type="submit" class="btn btn-outline-danger btn-sm w-100">Đăng xuất</button>
             </form>
         </div>

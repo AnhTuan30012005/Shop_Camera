@@ -69,6 +69,7 @@
                     <td class="text-end">
                         <a href="{{ url_for('admin.edit_product', product_id=p.id) }}" class="btn btn-sm btn-outline-primary">Sửa / Serial</a>
                         <form method="POST" action="{{ url_for('admin.remove_product', product_id=p.id) }}" class="d-inline" onsubmit="return confirm('Xóa sản phẩm này?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
                         </form>
                     </td>

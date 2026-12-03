@@ -22,6 +22,7 @@
                     <th class="text-center">
                         <a href="{{ url_for('shop.product_detail', product_id=p.id) }}" class="text-dark text-decoration-none fs-6">{{ p.name }}</a>
                         <form method="POST" action="{{ url_for('shop.toggle_compare', product_id=p.id) }}" class="mt-1">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="btn btn-link btn-sm text-danger p-0">Gỡ bỏ</button>
                         </form>
                     </th>
