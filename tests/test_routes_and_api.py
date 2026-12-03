@@ -83,7 +83,11 @@ def test_storefront_catalog_detail_compare(client, monkeypatch):
 
     res = client.get("/products?mount=Sony+E&condition=new&price_range=over_30m")
     assert res.status_code == 200
-    assert "Sony Alpha A7 IV Body" in res.get_data(as_text=True)
+    html = res.get_data(as_text=True)
+    assert "Sony Alpha A7 IV Body" in html
+    assert "row-cols-2" in html
+    assert 'id="mobileNavDrawer"' in html
+    assert 'id="mobileFilterDrawer"' in html
 
     res_detail = client.get("/products/1")
     assert res_detail.status_code == 200

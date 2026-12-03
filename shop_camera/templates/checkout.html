@@ -13,17 +13,17 @@
                 {{ form.hidden_tag() }}
                 <div class="col-md-6">
                     <label class="form-label small fw-semibold">{{ form.customer_name.label.text }}</label>
-                    {{ form.customer_name(class="form-control", required=True, placeholder="Nguyễn Văn A") }}
+                    {{ form.customer_name(class="form-control touch-input", required=True, placeholder="Nguyễn Văn A") }}
                     {% for err in form.customer_name.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
                 </div>
                 <div class="col-md-6">
                     <label class="form-label small fw-semibold">{{ form.phone.label.text }}</label>
-                    {{ form.phone(class="form-control", required=True, placeholder="0909123456") }}
+                    {{ form.phone(class="form-control touch-input", required=True, placeholder="0909123456") }}
                     {% for err in form.phone.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
                 </div>
                 <div class="col-12">
                     <label class="form-label small fw-semibold">{{ form.email.label.text }}</label>
-                    {{ form.email(class="form-control", placeholder="email@example.com (để nhận phiếu bảo hành điện tử)") }}
+                    {{ form.email(class="form-control touch-input", placeholder="email@example.com (để nhận phiếu bảo hành điện tử)") }}
                     {% for err in form.email.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
                 </div>
 
@@ -31,7 +31,7 @@
                     <div class="form-label small fw-semibold">{{ form.delivery_method.label.text }}</div>
                     <div class="d-grid gap-2">
                         {% for sub in form.delivery_method %}
-                        <label class="border rounded-3 p-2 px-3 d-flex align-items-center gap-2 bg-light" style="cursor:pointer;">
+                        <label class="border rounded-3 p-2 px-3 d-flex align-items-center gap-2 bg-light" style="cursor:pointer; min-height:48px;">
                             {{ sub(class="form-check-input mt-0") }}
                             <span class="small fw-medium">{{ sub.label.text }}</span>
                         </label>
@@ -41,7 +41,7 @@
 
                 <div class="col-12">
                     <label class="form-label small fw-semibold">{{ form.shipping_address.label.text }}</label>
-                    {{ form.shipping_address(class="form-control", required=True, placeholder="Số nhà, Đường, Phường/Xã, Quận/Huyện, Tỉnh/TP") }}
+                    {{ form.shipping_address(class="form-control touch-input", required=True, placeholder="Số nhà, Đường, Phường/Xã, Quận/Huyện, Tỉnh/TP") }}
                     {% for err in form.shipping_address.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
                 </div>
 
@@ -49,7 +49,7 @@
                     <div class="form-label small fw-semibold">{{ form.payment_method.label.text }}</div>
                     <div class="d-grid gap-2">
                         {% for sub in form.payment_method %}
-                        <label class="border rounded-3 p-2 px-3 d-flex align-items-center gap-2 bg-light" style="cursor:pointer;">
+                        <label class="border rounded-3 p-2 px-3 d-flex align-items-center gap-2 bg-light" style="cursor:pointer; min-height:48px;">
                             {{ sub(class="form-check-input mt-0") }}
                             <span class="small fw-medium">{{ sub.label.text }}</span>
                         </label>

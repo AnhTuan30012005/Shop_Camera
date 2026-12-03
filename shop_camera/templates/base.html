@@ -14,18 +14,15 @@
 </head>
 <body>
 
-<div class="retail-trust-bar">
+<div class="retail-trust-bar d-none d-lg-block">
     <div class="container">
         <div class="trust-items">
             <div class="d-flex flex-wrap gap-3 align-items-center">
                 <span><i class="bi bi-shield-check text-warning me-1"></i>Đổi lỗi <strong>15–30 ngày</strong> · Bảo hành 6–24 tháng</span>
-                <span class="d-none d-md-inline"><i class="bi bi-upc-scan text-warning me-1"></i>Kiểm định Serial &amp; Shutter Count</span>
-                <span class="d-none d-lg-inline"><i class="bi bi-stars text-warning me-1"></i>Miễn phí vệ sinh cảm biến định kỳ</span>
+                <span><i class="bi bi-upc-scan text-warning me-1"></i>Kiểm định Serial &amp; Shutter Count</span>
+                <span><i class="bi bi-stars text-warning me-1"></i>Miễn phí vệ sinh cảm biến định kỳ</span>
             </div>
             <div class="d-flex align-items-center gap-3">
-                <a href="{{ url_for('api.swagger_ui') }}" class="text-decoration-none text-light opacity-75">
-                    <i class="bi bi-braces me-1"></i>REST API v1
-                </a>
                 <span><i class="bi bi-telephone me-1"></i>Hotline: <strong>1900 6868</strong></span>
             </div>
         </div>
@@ -35,20 +32,30 @@
 <header class="retail-header py-2">
     <div class="container">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 gap-lg-3">
-            <a class="retail-brand" href="{{ url_for('shop.product_list') }}"
-               {% if request.endpoint == 'shop.product_list' %}aria-current="page"{% endif %}>
-                <span class="retail-brand-mark"><i class="bi bi-camera-fill"></i></span>
-                <span>Shop_Camera</span>
-            </a>
+            <div class="d-flex align-items-center gap-2">
+                <button class="header-menu-btn d-lg-none"
+                        type="button"
+                        data-bs-toggle="offcanvas"
+                        data-bs-target="#mobileNavDrawer"
+                        aria-controls="mobileNavDrawer"
+                        aria-label="Mở menu điều hướng">
+                    <i class="bi bi-list fs-4"></i>
+                </button>
+                <a class="retail-brand" href="{{ url_for('shop.product_list') }}"
+                   {% if request.endpoint == 'shop.product_list' %}aria-current="page"{% endif %}>
+                    <span class="retail-brand-mark"><i class="bi bi-camera-fill"></i></span>
+                    <span>Shop_Camera</span>
+                </a>
+            </div>
 
-            <div class="retail-search-wrap" id="instant-search-root">
+            <div class="retail-search-wrap order-3 order-lg-2" id="instant-search-root">
                 <form action="{{ url_for('shop.product_list') }}" method="GET" role="search" autocomplete="off">
                     <input
                         id="header-search-input"
                         type="search"
                         name="q"
                         class="retail-search-input"
-                        placeholder="Tìm Sony A7M4, Canon R50 V, Laowa, ngàm E/RF/Z..."
+                        placeholder="Tìm máy ảnh, ống kính, gimbal..."
                         value="{{ request.args.get('q', '') }}"
                         aria-label="Tìm kiếm máy ảnh, ống kính, phụ kiện"
                         aria-controls="instant-search-results"
@@ -60,30 +67,10 @@
                 <div id="instant-search-results" class="instant-search-dropdown" role="listbox" hidden></div>
             </div>
 
-            <nav class="header-nav-links" aria-label="Điều hướng cửa hàng">
-                <a class="header-action-pill"
-                   href="{{ url_for('shop.product_list') }}"
-                   {% if request.endpoint in ('shop.product_list', 'shop.product_detail') %}aria-current="page"{% endif %}>
-                    <i class="bi bi-grid"></i>
-                    <span class="d-none d-xl-inline">Sản phẩm</span>
-                </a>
-                <a class="header-action-pill"
-                   href="{{ url_for('shop.compare_page') }}"
-                   {% if request.endpoint == 'shop.compare_page' %}aria-current="page"{% endif %}>
-                    <i class="bi bi-columns-gap"></i>
-                    <span class="d-none d-sm-inline">So sánh</span>
-                    {% if compare_count > 0 %}
-                    <span class="header-count-badge">{{ compare_count }}</span>
-                    {% endif %}
-                </a>
-                <a class="header-action-pill"
-                   href="{{ url_for('shop.warranty_lookup') }}"
-                   {% if request.endpoint == 'shop.warranty_lookup' %}aria-current="page"{% endif %}>
-                    <i class="bi bi-patch-check"></i>
-                    <span class="d-none d-sm-inline">Bảo hành · RMA</span>
-                </a>
-                <a class="header-action-pill"
+            <div class="d-flex align-items-center gap-2 order-2 order-lg-3">
+                <a class="header-action-pill d-lg-none"
                    href="{{ url_for('shop.view_cart') }}"
+                   aria-label="Giỏ hàng ({{ cart_count }} sản phẩm)"
                    {% if request.endpoint in ('shop.view_cart', 'shop.checkout') %}aria-current="page"{% endif %}>
                     <i class="bi bi-bag-check"></i>
                     <span>Giỏ hàng</span>
@@ -91,17 +78,105 @@
                     <span class="header-count-badge">{{ cart_count }}</span>
                     {% endif %}
                 </a>
-                <a class="header-action-pill"
-                   href="{{ url_for('admin.dashboard') if admin_user else url_for('admin.login') }}">
-                    <i class="bi bi-shield-lock"></i>
-                    <span class="d-none d-md-inline">{{ 'Quản trị' if admin_user else 'Admin' }}</span>
-                </a>
-            </nav>
+
+                <nav class="header-nav-links d-none d-lg-flex" aria-label="Điều hướng cửa hàng">
+                    <a class="header-action-pill"
+                       href="{{ url_for('shop.product_list') }}"
+                       {% if request.endpoint in ('shop.product_list', 'shop.product_detail') %}aria-current="page"{% endif %}>
+                        <i class="bi bi-grid"></i>
+                        <span>Sản phẩm</span>
+                    </a>
+                    <a class="header-action-pill"
+                       href="{{ url_for('shop.compare_page') }}"
+                       {% if request.endpoint == 'shop.compare_page' %}aria-current="page"{% endif %}>
+                        <i class="bi bi-columns-gap"></i>
+                        <span>So sánh</span>
+                        {% if compare_count > 0 %}
+                        <span class="header-count-badge">{{ compare_count }}</span>
+                        {% endif %}
+                    </a>
+                    <a class="header-action-pill"
+                       href="{{ url_for('shop.warranty_lookup') }}"
+                       {% if request.endpoint == 'shop.warranty_lookup' %}aria-current="page"{% endif %}>
+                        <i class="bi bi-patch-check"></i>
+                        <span>Bảo hành</span>
+                    </a>
+                    <a class="header-action-pill"
+                       href="{{ url_for('shop.view_cart') }}"
+                       {% if request.endpoint in ('shop.view_cart', 'shop.checkout') %}aria-current="page"{% endif %}>
+                        <i class="bi bi-bag-check"></i>
+                        <span>Giỏ hàng</span>
+                        {% if cart_count > 0 %}
+                        <span class="header-count-badge">{{ cart_count }}</span>
+                        {% endif %}
+                    </a>
+                    <a class="header-action-pill"
+                       href="{{ url_for('admin.dashboard') if admin_user else url_for('admin.login') }}">
+                        <i class="bi bi-shield-lock"></i>
+                        <span>{{ 'Quản trị' if admin_user else 'Admin' }}</span>
+                    </a>
+                </nav>
+            </div>
         </div>
     </div>
 </header>
 
-<main class="container py-4 flex-grow-1">
+<div class="offcanvas offcanvas-start d-lg-none mobile-nav-drawer" tabindex="-1" id="mobileNavDrawer" aria-labelledby="mobileNavDrawerLabel">
+    <div class="offcanvas-header border-bottom">
+        <div class="d-flex align-items-center gap-2 fw-bold" id="mobileNavDrawerLabel">
+            <span class="badge bg-danger rounded-3 p-2"><i class="bi bi-camera-fill"></i></span>
+            <span>Shop_Camera</span>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Đóng menu"></button>
+    </div>
+    <div class="offcanvas-body d-flex flex-column justify-content-between p-3">
+        <nav class="d-grid gap-2" aria-label="Menu di động">
+            <a class="mobile-drawer-link {% if request.endpoint in ('shop.product_list', 'shop.product_detail') %}active{% endif %}"
+               href="{{ url_for('shop.product_list') }}">
+                <span class="d-flex align-items-center gap-2"><i class="bi bi-grid-fill text-danger"></i>Sản phẩm &amp; Danh mục</span>
+                <i class="bi bi-chevron-right text-muted"></i>
+            </a>
+            <a class="mobile-drawer-link {% if request.endpoint == 'shop.compare_page' %}active{% endif %}"
+               href="{{ url_for('shop.compare_page') }}">
+                <span class="d-flex align-items-center gap-2"><i class="bi bi-columns-gap text-danger"></i>So sánh thông số</span>
+                {% if compare_count > 0 %}
+                <span class="badge bg-warning text-dark rounded-pill">{{ compare_count }}</span>
+                {% else %}
+                <i class="bi bi-chevron-right text-muted"></i>
+                {% endif %}
+            </a>
+            <a class="mobile-drawer-link {% if request.endpoint == 'shop.warranty_lookup' %}active{% endif %}"
+               href="{{ url_for('shop.warranty_lookup') }}">
+                <span class="d-flex align-items-center gap-2"><i class="bi bi-patch-check-fill text-danger"></i>Bảo hành &amp; Đặt lịch RMA</span>
+                <i class="bi bi-chevron-right text-muted"></i>
+            </a>
+            <a class="mobile-drawer-link {% if request.endpoint in ('shop.view_cart', 'shop.checkout') %}active{% endif %}"
+               href="{{ url_for('shop.view_cart') }}">
+                <span class="d-flex align-items-center gap-2"><i class="bi bi-bag-check-fill text-danger"></i>Giỏ hàng của bạn</span>
+                {% if cart_count > 0 %}
+                <span class="badge bg-danger rounded-pill">{{ cart_count }}</span>
+                {% else %}
+                <i class="bi bi-chevron-right text-muted"></i>
+                {% endif %}
+            </a>
+            <a class="mobile-drawer-link"
+               href="{{ url_for('admin.dashboard') if admin_user else url_for('admin.login') }}">
+                <span class="d-flex align-items-center gap-2"><i class="bi bi-shield-lock-fill text-dark"></i>{{ 'Bảng Quản trị' if admin_user else 'Đăng nhập Admin' }}</span>
+                <i class="bi bi-chevron-right text-muted"></i>
+            </a>
+        </nav>
+
+        <div class="border-top pt-3 mt-4 small text-muted d-grid gap-2">
+            <div><i class="bi bi-telephone-fill text-danger me-2"></i>Hotline: <strong class="text-dark">1900 6868</strong></div>
+            <div><i class="bi bi-shield-check text-success me-2"></i>Bao test 15–30 ngày · BH 6–24 tháng</div>
+            <a href="{{ url_for('api.swagger_ui') }}" class="text-decoration-none text-muted">
+                <i class="bi bi-braces me-2"></i>Tài liệu REST API v1
+            </a>
+        </div>
+    </div>
+</div>
+
+<main class="container py-3 py-md-4 flex-grow-1">
     {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}
         <div class="mb-3" aria-live="polite">

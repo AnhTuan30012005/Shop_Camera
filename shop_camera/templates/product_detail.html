@@ -24,10 +24,10 @@
     <div class="row g-4 align-items-start">
         <!-- Left Gallery & Key Policies -->
         <div class="col-lg-5">
-            <div class="border rounded-3 bg-light p-4 text-center d-flex align-items-center justify-content-center" style="min-height: 360px;">
+            <div class="border rounded-3 bg-light p-3 p-md-4 text-center d-flex align-items-center justify-content-center detail-photo-stage">
                 {% if product.image_filename %}
                 <img id="main-product-photo" src="{{ product_img_url(product.image_filename) }}"
-                     alt="{{ product.name }}" class="img-fluid" style="max-height: 320px; object-fit: contain;">
+                     alt="{{ product.name }}" class="img-fluid">
                 {% else %}
                 <div class="text-secondary py-5">
                     <i class="bi {% if product.product_type == 'lens' %}bi-bullseye{% elif product.product_type == 'drone' %}bi-airplane{% else %}bi-camera-fill{% endif %}" style="font-size: 5rem; opacity: 0.4;"></i>
@@ -37,7 +37,7 @@
             </div>
 
             {% if images and images|length > 1 %}
-            <div class="d-flex flex-wrap gap-2 mt-2" role="group" aria-label="Thư viện ảnh sản phẩm">
+            <div class="gallery-thumb-rail mt-2" role="group" aria-label="Thư viện ảnh sản phẩm">
                 {% for img in images %}
                 {% set thumb_raw = img.get('filename') or img.get('image_filename') %}
                 {% if thumb_raw %}
@@ -190,32 +190,32 @@
             <!-- Primary CTA Row -->
             <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
                 {% if product.get('is_contact_only') or display_price == 0 %}
-                <a href="tel:19006868" class="btn btn-zinc btn-lg px-4">
+                <a href="tel:19006868" class="btn btn-zinc touch-btn px-4 flex-grow-1">
                     <i class="bi bi-telephone-fill me-2"></i>Liên hệ đặt trước (1900 6868)
                 </a>
                 {% elif display_stock > 0 and max_addable > 0 %}
-                <form method="POST" action="{{ url_for('shop.add_to_cart', product_id=product.id) }}" class="d-flex flex-wrap gap-2 align-items-center flex-grow-1">
+                <form method="POST" action="{{ url_for('shop.add_to_cart', product_id=product.id) }}" class="d-flex gap-2 align-items-center flex-grow-1">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     {% if active_variant %}
                     <input type="hidden" name="variant_id" value="{{ active_variant.id }}">
                     {% endif %}
                     <input type="number" name="quantity" value="1" min="1" max="{{ max_addable }}"
-                           class="form-control text-center tabular-nums" style="width: 84px;" aria-label="Số lượng">
-                    <button type="submit" class="btn btn-retail btn-lg px-4 flex-grow-1">
-                        <i class="bi bi-cart-plus-fill me-2"></i>Thêm vào giỏ hàng
+                           class="form-control touch-input text-center tabular-nums" style="width: 78px;" aria-label="Số lượng">
+                    <button type="submit" class="btn btn-retail touch-btn px-3 flex-grow-1">
+                        <i class="bi bi-cart-plus-fill me-2"></i>Thêm vào giỏ
                     </button>
                 </form>
                 {% elif in_cart > 0 and max_addable == 0 %}
-                <button type="button" class="btn btn-secondary btn-lg" disabled>
+                <button type="button" class="btn btn-secondary touch-btn flex-grow-1" disabled>
                     Đã đạt giới hạn tồn kho trong giỏ ({{ in_cart }} sp)
                 </button>
                 {% else %}
-                <button type="button" class="btn btn-secondary btn-lg" disabled>Tạm hết hàng</button>
+                <button type="button" class="btn btn-secondary touch-btn flex-grow-1" disabled>Tạm hết hàng</button>
                 {% endif %}
 
                 <form method="POST" action="{{ url_for('shop.toggle_compare', product_id=product.id) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="btn btn-outline-dark btn-lg">
+                    <button type="submit" class="btn btn-outline-dark touch-btn px-3">
                         <i class="bi bi-arrow-left-right me-1"></i>So sánh
                     </button>
                 </form>
@@ -226,16 +226,16 @@
                 <div class="branch-stock-header">
                     <i class="bi bi-geo-alt-fill text-danger me-1"></i>Hệ thống Showroom còn hàng &amp; hỗ trợ test máy
                 </div>
-                <div class="p-2 px-3 small d-grid gap-1">
-                    <div class="d-flex justify-content-between">
+                <div class="p-2 px-3 small d-grid gap-2">
+                    <div class="d-flex flex-wrap justify-content-between gap-1">
                         <span><strong>TP. Huế:</strong> 77 Nguyễn Huệ, TP. Huế</span>
                         <span class="text-success fw-semibold">Sẵn hàng · Test trực tiếp</span>
                     </div>
-                    <div class="d-flex justify-content-between">
+                    <div class="d-flex flex-wrap justify-content-between gap-1">
                         <span><strong>TP. HCM:</strong> 128 Lê Thị Riêng, Q.1</span>
                         <span class="text-success fw-semibold">Còn hàng · Giao nhanh 2H</span>
                     </div>
-                    <div class="d-flex justify-content-between">
+                    <div class="d-flex flex-wrap justify-content-between gap-1">
                         <span><strong>Hà Nội:</strong> 64 Thái Hà, Đống Đa</span>
                         <span class="text-muted">Điều chuyển 24H miễn phí</span>
                     </div>
@@ -301,7 +301,7 @@
                 <tbody>
                     {% for k, v in product.specs.items() %}
                     <tr>
-                        <th scope="row" class="w-35 text-muted fw-semibold">{{ k }}</th>
+                        <th scope="row" class="spec-label-col text-muted fw-semibold">{{ k }}</th>
                         <td class="fw-medium">{{ v }}</td>
                     </tr>
                     {% endfor %}
@@ -368,10 +368,10 @@
         <h2 class="h5 fw-bold mb-0"><i class="bi bi-intersect text-danger me-2"></i>Thiết bị tương thích ngàm {{ product.mount_type }}</h2>
         <a href="{{ url_for('shop.product_list', mount=product.mount_type) }}" class="small text-decoration-none fw-semibold">Xem tất cả ngàm {{ product.mount_type }}</a>
     </div>
-    <div class="row row-cols-2 row-cols-md-4 g-3">
+    <div class="row row-cols-2 row-cols-md-4 g-2 g-md-3">
         {% for c in compatible %}
         <div class="col">
-            <a href="{{ url_for('shop.product_detail', product_id=c.id) }}" class="sc-card p-3 d-flex flex-column text-decoration-none text-dark h-100">
+            <a href="{{ url_for('shop.product_detail', product_id=c.id) }}" class="sc-card p-2 p-md-3 d-flex flex-column text-decoration-none text-dark h-100">
                 {% if c.get('image_filename') %}
                 <div class="mb-2 bg-light rounded p-2 text-center" style="height: 110px; display:flex; align-items:center; justify-content:center;">
                     <img src="{{ product_img_url(c.image_filename) }}" alt="{{ c.name }}" loading="lazy" style="max-height:92px; max-width:100%; object-fit:contain;">

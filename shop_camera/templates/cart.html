@@ -4,9 +4,9 @@
 
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <h1 class="h4 fw-bold mb-0"><i class="bi bi-bag-check-fill text-danger me-2"></i>Giỏ hàng của bạn ({{ cart.total_qty }} sản phẩm)</h1>
-    <a href="{{ url_for('shop.product_list') }}" class="btn btn-outline-secondary btn-sm">
-        <i class="bi bi-arrow-left me-1"></i>Tiếp tục chọn máy
+    <h1 class="h4 fw-bold mb-0"><i class="bi bi-bag-check-fill text-danger me-2"></i>Giỏ hàng ({{ cart.total_qty }})</h1>
+    <a href="{{ url_for('shop.product_list') }}" class="btn btn-outline-secondary touch-btn">
+        <i class="bi bi-arrow-left me-1"></i>Chọn thêm máy
     </a>
 </div>
 
@@ -22,9 +22,62 @@
 {% endif %}
 
 {% if cart['items'] %}
-<div class="row g-4 align-items-start">
+<div class="row g-3 g-lg-4 align-items-start">
     <div class="col-lg-8">
-        <div class="table-scroll-region" role="region" tabindex="0" aria-label="Danh sách sản phẩm trong giỏ hàng">
+        <!-- Mobile Card Stack -->
+        <div class="d-grid gap-2 d-md-none">
+            {% for item in cart['items'] %}
+            {% set item_key = item.get('key', item.product.id) %}
+            {% set unit_price = item.get('unit_price', item.product.price) %}
+            <div class="sc-card p-3">
+                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                    <div>
+                        <a href="{{ url_for('shop.product_detail', product_id=item.product.id, variant_id=item.get('variant_id')) if item.get('variant_id') else url_for('shop.product_detail', product_id=item.product.id) }}"
+                           class="fw-bold text-decoration-none text-dark d-block mb-1">
+                            {{ item.product.name }}
+                        </a>
+                        <div class="small text-muted">
+                            {% if item.get('variant_label') %}
+                            <span class="sc-badge sc-badge-muted me-1">{{ item.get('variant_label') }}</span>
+                            {% endif %}
+                            {% if item.get('mount_code') and item.get('mount_code') != 'NONE' %}
+                            Ngàm {{ item.get('mount_code') }}
+                            {% elif item.product.mount_type != 'NONE' %}
+                            Ngàm {{ item.product.mount_type }}
+                            {% endif %}
+                        </div>
+                    </div>
+                    <form method="POST" action="{{ url_for('shop.update_cart', cart_key=item_key, action='remove') }}">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-outline-danger card-compare-btn" aria-label="Xóa {{ item.product.name }}">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </form>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                    <div class="btn-group" role="group" aria-label="Điều chỉnh số lượng">
+                        <form method="POST" action="{{ url_for('shop.update_cart', cart_key=item_key, action='decrease') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-outline-secondary card-compare-btn" aria-label="Giảm số lượng">-</button>
+                        </form>
+                        <span class="btn btn-light disabled fw-bold tabular-nums d-inline-flex align-items-center px-3">{{ item.quantity }}</span>
+                        <form method="POST" action="{{ url_for('shop.update_cart', cart_key=item_key, action='increase') }}">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-outline-secondary card-compare-btn" {% if item.is_max %}disabled{% endif %} aria-label="Tăng số lượng">+</button>
+                        </form>
+                    </div>
+                    <div class="text-end">
+                        <div class="retail-price fs-6">{{ item.line_total | vnd }}</div>
+                        <div class="small text-muted tabular-nums">{{ unit_price | vnd }}/sp</div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Desktop Table -->
+        <div class="table-scroll-region d-none d-md-block" role="region" tabindex="0" aria-label="Danh sách sản phẩm trong giỏ hàng">
             <table class="table align-middle">
                 <thead class="table-light small text-uppercase text-muted">
                     <tr>
@@ -88,7 +141,7 @@
         <div class="mt-3 text-end">
             <form method="POST" action="{{ url_for('shop.clear_cart') }}" class="d-inline">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit" class="btn btn-outline-danger btn-sm">Xóa toàn bộ giỏ hàng</button>
+                <button type="submit" class="btn btn-outline-danger touch-btn">Xóa toàn bộ giỏ hàng</button>
             </form>
         </div>
     </div>
