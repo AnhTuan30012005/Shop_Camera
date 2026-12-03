@@ -395,11 +395,11 @@ def seed_database() -> str:
                     order_id, product_id, product_name_snapshot, serial_snapshot,
                     unit_price, quantity, warranty_months
                 ) VALUES (
-                    %s, %s, 'Sony Alpha A7 IV Body (Mới 100%)', 'SN-A7M4-DEMO99',
+                    %s, %s, %s, 'SN-A7M4-DEMO99',
                     52900000, 1, 24
                 ) RETURNING id
                 """,
-                (sample_order_id, prod_ids["SN-A7M4-NEW"]),
+                (sample_order_id, prod_ids["SN-A7M4-NEW"], "Sony Alpha A7 IV Body (Mới 100%)"),
             )
             sample_item_id = cur.fetchone()["id"]
 
