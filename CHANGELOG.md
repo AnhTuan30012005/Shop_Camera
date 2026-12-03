@@ -2,6 +2,13 @@
 
 Mọi thay đổi đáng chú ý của dự án **Shop_Camera** được ghi nhận theo quy ước Keep a Changelog và chuẩn Semantic Versioning.
 
+## [1.2.0] - 2026-12-03
+
+### Added
+- **Đồng bộ danh mục đầy đủ 980 thiết bị từ `dslrdanang.vn` (`shop_camera/data/dslrdanang_catalog.json.gz`):** Nâng tổng kho lên **995 sản phẩm**, **17 danh mục phân loại**, **20 thương hiệu**, **1.361 biến thể**, **4.148 ảnh gallery** và **507 link Video YouTube đánh giá thực tế (`video_url`)**.
+- **Trình phát Video Click-to-Play & Đổi ảnh Gallery tương tác:** Helper `youtube_embed_url()` an toàn trên `products.video_url`, nút phát video theo chuẩn `ui-ux-pro-max` (không tự chạy gây lag), và bộ nút chọn góc ảnh `product_images`.
+- **Bộ lọc `has_video=1` & Phân trang cửa sổ thông minh:** Lọc riêng các thiết bị có Video Review, hiển thị số lượng từng danh mục/hãng và phân trang rút gọn cho hơn 60 trang.
+
 ## [1.1.0] - 2026-12-03
 
 ### Added

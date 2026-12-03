@@ -50,7 +50,8 @@ CREATE TABLE IF NOT EXISTS products (
     gifts_json JSONB NOT NULL DEFAULT '[]'::jsonb,
     specs JSONB NOT NULL DEFAULT '{}'::jsonb,
     description TEXT DEFAULT '',
-    image_filename VARCHAR(255) DEFAULT '',
+    video_url TEXT NOT NULL DEFAULT '',
+    image_filename VARCHAR(500) DEFAULT '',
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -61,6 +62,8 @@ ALTER TABLE products ADD COLUMN IF NOT EXISTS origin_type VARCHAR(24) NOT NULL D
 ALTER TABLE products ADD COLUMN IF NOT EXISTS test_days INTEGER NOT NULL DEFAULT 15;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS highlights_json JSONB NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE products ADD COLUMN IF NOT EXISTS gifts_json JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS video_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE products ALTER COLUMN image_filename TYPE VARCHAR(500);
 ALTER TABLE products DROP CONSTRAINT IF EXISTS products_price_check;
 ALTER TABLE products ADD CONSTRAINT products_price_check CHECK (price >= 0);
 ALTER TABLE products DROP CONSTRAINT IF EXISTS products_product_type_check;
@@ -77,7 +80,7 @@ CREATE TABLE IF NOT EXISTS product_variants (
     id SERIAL PRIMARY KEY,
     product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
     sku VARCHAR(60) UNIQUE NOT NULL,
-    variant_label VARCHAR(120) NOT NULL,
+    variant_label VARCHAR(160) NOT NULL,
     mount_code VARCHAR(40) NOT NULL DEFAULT '',
     price INTEGER NOT NULL CHECK (price >= 0),
     original_price INTEGER CHECK (original_price IS NULL OR original_price >= price),
@@ -92,13 +95,17 @@ CREATE INDEX IF NOT EXISTS idx_product_variants_product
 CREATE INDEX IF NOT EXISTS idx_product_variants_mount
     ON product_variants (mount_code);
 
+ALTER TABLE product_variants ALTER COLUMN variant_label TYPE VARCHAR(160);
+
 CREATE TABLE IF NOT EXISTS product_images (
     id SERIAL PRIMARY KEY,
     product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
-    filename VARCHAR(255) NOT NULL,
+    filename VARCHAR(500) NOT NULL,
     is_primary BOOLEAN NOT NULL DEFAULT FALSE,
     sort_order INTEGER NOT NULL DEFAULT 0
 );
+
+ALTER TABLE product_images ALTER COLUMN filename TYPE VARCHAR(500);
 
 CREATE TABLE IF NOT EXISTS product_units (
     id SERIAL PRIMARY KEY,

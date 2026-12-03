@@ -13,16 +13,16 @@ def ensure_initialized() -> None:
     """Khởi tạo/nâng cấp schema & dữ liệu mẫu an toàn khi chạy ứng dụng."""
     with app.app_context():
         tickets_tbl = fetch_one("SELECT to_regclass('public.warranty_service_tickets') AS tbl")
-        enriched = (
-            fetch_one(
-                "SELECT 1 AS ok FROM products WHERE sku = 'RC-GR4-MONO' AND image_filename LIKE %s LIMIT 1",
-                ("img/%",),
+        if tickets_tbl and tickets_tbl.get("tbl"):
+            has_video_col = fetch_one(
+                """
+                SELECT 1 AS ok FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'products' AND column_name = 'video_url'
+                """
             )
-            if tickets_tbl and tickets_tbl.get("tbl")
-            else None
-        )
-        if tickets_tbl and tickets_tbl.get("tbl") and enriched and enriched.get("ok"):
-            return
+            prod_cnt = fetch_one("SELECT COUNT(*) AS cnt FROM products") if has_video_col else None
+            if prod_cnt and int(prod_cnt.get("cnt", 0)) >= 900:
+                return
         init_schema()
         seed_database()
 

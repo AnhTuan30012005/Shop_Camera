@@ -9,11 +9,11 @@
         <div class="col-lg-8">
             <div class="d-flex flex-wrap gap-2 mb-2">
                 <span class="sc-badge sc-badge-red-solid"><i class="bi bi-award"></i> Bảo chứng Serial · Shutter Count</span>
-                <span class="sc-badge" style="background: rgba(255,255,255,0.14); color:#fff;">Bao test 15–30 ngày</span>
+                <span class="sc-badge" style="background: rgba(255,255,255,0.14); color:#fff;">Bao test 15–30 ngày · 995+ Thiết bị</span>
             </div>
-            <h1 class="h3 fw-bold mb-1">Hệ thống Máy ảnh, Ống kính Đa ngàm &amp; Phụ kiện Kiểm định</h1>
+            <h1 class="h3 fw-bold mb-1">Hệ thống Máy ảnh, Ống kính Đa ngàm &amp; Thiết bị Studio Chính hãng</h1>
             <p class="small text-light opacity-75 mb-0">
-                Chọn cấu hình Body / Kit / Ngàm trực tiếp, xem tồn kho Serial thực tế và cảnh báo tương thích ngàm tự động trong giỏ hàng.
+                Đầy đủ Canon, Sony, Nikon, Fujifilm, DJI, Sigma, Laowa · Chọn cấu hình Body / Kit / Ngàm, xem video đánh giá và tra cứu bảo hành điện tử.
             </p>
         </div>
         <div class="col-lg-4 text-lg-end">
@@ -29,7 +29,7 @@
     </div>
 </section>
 
-<!-- 4-Column Retail Trust Strip (CellphoneS / VJShop style) -->
+<!-- 4-Column Retail Trust Strip -->
 <section class="row row-cols-2 row-cols-lg-4 g-2 mb-3" aria-label="Cam kết dịch vụ">
     <div class="col">
         <div class="retail-service-card">
@@ -72,24 +72,25 @@
 <!-- Quick Category & Scenario Pills -->
 <nav class="category-quick-strip mb-3" aria-label="Danh mục và nhu cầu nhanh">
     <a href="{{ url_for('shop.product_list') }}"
-       class="category-pill {% if not filters.category and not filters.get('origin') and not filters.mount and not filters.q %}active{% endif %}"
-       {% if not filters.category and not filters.get('origin') and not filters.mount and not filters.q %}aria-current="true"{% endif %}>
-        <i class="bi bi-grid-fill"></i> Tất cả sản phẩm
+       class="category-pill {% if not filters.category and not filters.get('origin') and not filters.mount and not filters.q and not filters.get('has_video') %}active{% endif %}"
+       {% if not filters.category and not filters.get('origin') and not filters.mount and not filters.q and not filters.get('has_video') %}aria-current="true"{% endif %}>
+        <i class="bi bi-grid-fill"></i> Tất cả
     </a>
     {% for c in categories %}
     <a href="{{ url_for('shop.product_list', category=c.slug) }}"
        class="category-pill {% if filters.category == c.slug %}active{% endif %}"
        {% if filters.category == c.slug %}aria-current="true"{% endif %}>
-        {{ c.name }}
+        <span>{{ c.name }}</span>
+        {% if c.get('product_count') %}<small class="opacity-75 tabular-nums">({{ c.product_count }})</small>{% endif %}
     </a>
     {% endfor %}
+    <a href="{{ url_for('shop.product_list', has_video='1') }}"
+       class="category-pill {% if filters.get('has_video') %}active{% endif %}">
+        <i class="bi bi-play-circle-fill text-danger"></i> Có Video Review
+    </a>
     <a href="{{ url_for('shop.product_list', origin='used') }}"
        class="category-pill {% if filters.get('origin') == 'used' %}active{% endif %}">
         <i class="bi bi-patch-check text-warning"></i> Máy Cũ Test 30 ngày
-    </a>
-    <a href="{{ url_for('shop.product_list', q='Vlog') }}"
-       class="category-pill {% if filters.q == 'Vlog' %}active{% endif %}">
-        <i class="bi bi-camera-video text-danger"></i> Quay Vlog 4K
     </a>
 </nav>
 
@@ -106,7 +107,7 @@
                 <div>
                     <label for="filter-q" class="form-label small fw-semibold mb-1">Từ khóa / SKU</label>
                     <input id="filter-q" type="search" name="q" value="{{ filters.q }}" class="form-control form-control-sm"
-                           placeholder="A7M4, R50 V, Laowa, 3M...">
+                           placeholder="A7M4, R50 V, Laowa, RS 4...">
                 </div>
 
                 <div>
@@ -114,7 +115,7 @@
                     <select id="filter-category" name="category" class="form-select form-select-sm">
                         <option value="">Tất cả danh mục</option>
                         {% for c in categories %}
-                        <option value="{{ c.slug }}" {% if filters.category == c.slug %}selected{% endif %}>{{ c.name }}</option>
+                        <option value="{{ c.slug }}" {% if filters.category == c.slug %}selected{% endif %}>{{ c.name }}{% if c.get('product_count') %} ({{ c.product_count }}){% endif %}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -124,7 +125,7 @@
                     <select id="filter-brand" name="brand" class="form-select form-select-sm">
                         <option value="">Tất cả hãng</option>
                         {% for b in brands %}
-                        <option value="{{ b.slug }}" {% if filters.brand == b.slug %}selected{% endif %}>{{ b.name }}</option>
+                        <option value="{{ b.slug }}" {% if filters.brand == b.slug %}selected{% endif %}>{{ b.name }}{% if b.get('product_count') %} ({{ b.product_count }}){% endif %}</option>
                         {% endfor %}
                     </select>
                 </div>
@@ -168,6 +169,11 @@
                     </select>
                 </div>
 
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="filter-video" name="has_video" value="1" {% if filters.get('has_video') %}checked{% endif %}>
+                    <label class="form-check-label small fw-semibold" for="filter-video">Chỉ xem máy có Video Review</label>
+                </div>
+
                 <button type="submit" class="btn btn-retail btn-sm w-100">
                     <i class="bi bi-funnel-fill me-1"></i>Áp dụng bộ lọc
                 </button>
@@ -184,32 +190,37 @@
                 </div>
                 <div class="active-filter-chips">
                     {% if filters.q %}
-                    <a class="filter-chip" href="{{ url_for('shop.product_list', category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), price_range=filters.price_range, sort=filters.sort) }}">
+                    <a class="filter-chip" href="{{ url_for('shop.product_list', category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), has_video=('1' if filters.get('has_video') else ''), price_range=filters.price_range, sort=filters.sort) }}">
                         Từ khóa: "{{ filters.q }}" <i class="bi bi-x-lg"></i>
                     </a>
                     {% endif %}
                     {% if filters.category %}
-                    <a class="filter-chip" href="{{ url_for('shop.product_list', q=filters.q, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), price_range=filters.price_range, sort=filters.sort) }}">
+                    <a class="filter-chip" href="{{ url_for('shop.product_list', q=filters.q, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), has_video=('1' if filters.get('has_video') else ''), price_range=filters.price_range, sort=filters.sort) }}">
                         Danh mục: {{ filters.category }} <i class="bi bi-x-lg"></i>
                     </a>
                     {% endif %}
                     {% if filters.brand %}
-                    <a class="filter-chip" href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, mount=filters.mount, origin=filters.get('origin', ''), price_range=filters.price_range, sort=filters.sort) }}">
+                    <a class="filter-chip" href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, mount=filters.mount, origin=filters.get('origin', ''), has_video=('1' if filters.get('has_video') else ''), price_range=filters.price_range, sort=filters.sort) }}">
                         Hãng: {{ filters.brand }} <i class="bi bi-x-lg"></i>
                     </a>
                     {% endif %}
                     {% if filters.mount %}
-                    <a class="filter-chip" href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, brand=filters.brand, origin=filters.get('origin', ''), price_range=filters.price_range, sort=filters.sort) }}">
+                    <a class="filter-chip" href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, brand=filters.brand, origin=filters.get('origin', ''), has_video=('1' if filters.get('has_video') else ''), price_range=filters.price_range, sort=filters.sort) }}">
                         Ngàm: {{ filters.mount }} <i class="bi bi-x-lg"></i>
                     </a>
                     {% endif %}
                     {% if filters.get('origin') %}
-                    <a class="filter-chip" href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, price_range=filters.price_range, sort=filters.sort) }}">
+                    <a class="filter-chip" href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, has_video=('1' if filters.get('has_video') else ''), price_range=filters.price_range, sort=filters.sort) }}">
                         Nguồn: {{ filters.get('origin') }} <i class="bi bi-x-lg"></i>
                     </a>
                     {% endif %}
+                    {% if filters.get('has_video') %}
+                    <a class="filter-chip" href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), price_range=filters.price_range, sort=filters.sort) }}">
+                        Có Video Review <i class="bi bi-x-lg"></i>
+                    </a>
+                    {% endif %}
                     {% if filters.price_range %}
-                    <a class="filter-chip" href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), sort=filters.sort) }}">
+                    <a class="filter-chip" href="{{ url_for('shop.product_list', q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), has_video=('1' if filters.get('has_video') else ''), sort=filters.sort) }}">
                         Giá: {{ filters.price_range }} <i class="bi bi-x-lg"></i>
                     </a>
                     {% endif %}
@@ -218,28 +229,34 @@
         </div>
 
         {% if products %}
-        <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-3">
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3">
             {% for p in products %}
             <div class="col">
                 <article class="product-card-retail">
                     <a href="{{ url_for('shop.product_detail', product_id=p.id) }}" class="product-card-media text-decoration-none">
                         <div class="product-card-badges">
-                            {% if p.condition|lower == 'new' %}
-                            <span class="sc-badge sc-badge-green">Mới 100%</span>
-                            {% else %}
-                            <span class="sc-badge sc-badge-amber">Cũ {{ p.condition_percent }}%</span>
-                            {% endif %}
+                            <div class="d-flex flex-wrap gap-1">
+                                {% if p.condition|lower == 'new' %}
+                                <span class="sc-badge sc-badge-green">Mới 100%</span>
+                                {% else %}
+                                <span class="sc-badge sc-badge-amber">Cũ {{ p.condition_percent }}%</span>
+                                {% endif %}
+                                {% if p.get('video_url') %}
+                                <span class="sc-badge sc-badge-dark"><i class="bi bi-play-fill"></i>Video</span>
+                                {% endif %}
+                            </div>
 
                             {% if not p.get('is_contact_only') and p.original_price and p.original_price > p.price and p.price > 0 %}
                             {% set discount_pct = (((p.original_price - p.price) * 100) // p.original_price) %}
                             <span class="sc-badge sc-badge-red-solid">-{{ discount_pct }}%</span>
-                            {% elif p.mount_type != 'NONE' %}
-                            <span class="sc-badge sc-badge-dark">Ngàm {{ p.mount_type }}</span>
+                            {% elif p.mount_type not in ('NONE', 'Universal', '') %}
+                            <span class="sc-badge sc-badge-dark">{{ p.mount_type }}</span>
                             {% endif %}
                         </div>
 
                         {% if p.image_filename %}
-                        <img src="{{ product_img_url(p.image_filename) }}" alt="{{ p.name }}" loading="lazy">
+                        <img src="{{ product_img_url(p.image_filename) }}" alt="{{ p.name }}" loading="lazy"
+                             onerror="this.style.display='none';">
                         {% else %}
                         <div class="text-center text-secondary">
                             <i class="bi {% if p.product_type == 'lens' %}bi-bullseye{% elif p.product_type == 'drone' %}bi-airplane{% else %}bi-camera-fill{% endif %}" style="font-size: 3.4rem; opacity: 0.45;"></i>
@@ -320,18 +337,29 @@
         </div>
 
         {% if pagination.total_pages > 1 %}
+        {% set hv = '1' if filters.get('has_video') else '' %}
+        {% set start_pg = [1, pagination.page - 2] | max %}
+        {% set end_pg = [pagination.total_pages, pagination.page + 2] | min %}
         <nav class="mt-4 d-flex justify-content-center" aria-label="Phân trang danh sách sản phẩm">
-            <ul class="pagination pagination-sm mb-0">
+            <ul class="pagination pagination-sm flex-wrap mb-0">
                 <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
-                    <a class="page-link" href="{{ url_for('shop.product_list', page=pagination.page - 1, q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), price_range=filters.price_range, sort=filters.sort) }}">Trước</a>
+                    <a class="page-link" href="{{ url_for('shop.product_list', page=pagination.page - 1, q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), has_video=hv, price_range=filters.price_range, sort=filters.sort) }}">Trước</a>
                 </li>
-                {% for pg in range(1, pagination.total_pages + 1) %}
+                {% if start_pg > 1 %}
+                <li class="page-item"><a class="page-link" href="{{ url_for('shop.product_list', page=1, q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), has_video=hv, price_range=filters.price_range, sort=filters.sort) }}">1</a></li>
+                {% if start_pg > 2 %}<li class="page-item disabled"><span class="page-link">...</span></li>{% endif %}
+                {% endif %}
+                {% for pg in range(start_pg, end_pg + 1) %}
                 <li class="page-item {% if pg == pagination.page %}active{% endif %}">
-                    <a class="page-link" href="{{ url_for('shop.product_list', page=pg, q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), price_range=filters.price_range, sort=filters.sort) }}">{{ pg }}</a>
+                    <a class="page-link tabular-nums" href="{{ url_for('shop.product_list', page=pg, q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), has_video=hv, price_range=filters.price_range, sort=filters.sort) }}">{{ pg }}</a>
                 </li>
                 {% endfor %}
+                {% if end_pg < pagination.total_pages %}
+                {% if end_pg < pagination.total_pages - 1 %}<li class="page-item disabled"><span class="page-link">...</span></li>{% endif %}
+                <li class="page-item"><a class="page-link tabular-nums" href="{{ url_for('shop.product_list', page=pagination.total_pages, q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), has_video=hv, price_range=filters.price_range, sort=filters.sort) }}">{{ pagination.total_pages }}</a></li>
+                {% endif %}
                 <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
-                    <a class="page-link" href="{{ url_for('shop.product_list', page=pagination.page + 1, q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), price_range=filters.price_range, sort=filters.sort) }}">Sau</a>
+                    <a class="page-link" href="{{ url_for('shop.product_list', page=pagination.page + 1, q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), has_video=hv, price_range=filters.price_range, sort=filters.sort) }}">Sau</a>
                 </li>
             </ul>
         </nav>

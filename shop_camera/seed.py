@@ -1,7 +1,9 @@
 """Khởi tạo dữ liệu mẫu chuẩn cho hệ thống Shop_Camera trên PostgreSQL."""
 
+import gzip
 import json
 from datetime import date, timedelta
+from pathlib import Path
 
 from flask import current_app
 from werkzeug.security import generate_password_hash
@@ -1111,3 +1113,172 @@ def _enrich_catalog_media_and_specs(cur) -> None:
                 """,
                 (prod["id"], author, rating, comment, prod["id"], author),
             )
+
+    _seed_dslrdanang_catalog(cur)
+
+
+def _seed_dslrdanang_catalog(cur) -> None:
+    """Nạp đồng bộ toàn bộ 980 mặt hàng đã phân loại từ dslrdanang.vn kèm thông số, ảnh gallery & video YouTube."""
+    pack_path = Path(__file__).resolve().parent / "data" / "dslrdanang_catalog.json.gz"
+    if not pack_path.exists():
+        return
+
+    cur.execute("SELECT COUNT(*) AS cnt FROM products WHERE video_url <> ''")
+    row_cnt = cur.fetchone()
+    if row_cnt and int(row_cnt["cnt"]) >= 450:
+        return
+
+    with gzip.open(pack_path, "rt", encoding="utf-8") as f:
+        catalog = json.load(f)
+
+    # 1. Upsert toàn bộ 12 danh mục chuẩn ngành hàng
+    cat_ids: dict[str, int] = {}
+    for c in catalog.get("categories", []):
+        cur.execute(
+            """
+            INSERT INTO categories (name, slug, description)
+            VALUES (%s, %s, %s)
+            ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, description = EXCLUDED.description
+            RETURNING id
+            """,
+            (c["name"], c["slug"], c.get("description", "")),
+        )
+        cat_ids[c["slug"]] = int(cur.fetchone()["id"])
+
+    # 2. Upsert toàn bộ thương hiệu
+    brand_ids: dict[str, int] = {}
+    for b in catalog.get("brands", []):
+        cur.execute(
+            """
+            INSERT INTO brands (name, slug, country, description)
+            VALUES (%s, %s, %s, %s)
+            ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name
+            RETURNING id
+            """,
+            (b["name"], b["slug"], b.get("country", ""), f"Phân phối thiết bị {b['name']} chính hãng"),
+        )
+        brand_ids[b["slug"]] = int(cur.fetchone()["id"])
+
+    # 3. Thu thập SKU/slug đang tồn tại để không va chạm 15 sản phẩm mẫu gốc
+    cur.execute("SELECT sku, slug FROM products")
+    existing_skus: set[str] = set()
+    existing_slugs: set[str] = set()
+    for r in cur.fetchall():
+        existing_skus.add(str(r["sku"]).upper())
+        existing_slugs.add(str(r["slug"]))
+
+    rows_to_insert = []
+    prod_meta_for_children: list[dict] = []
+    for item in catalog.get("products", []):
+        sku = str(item["sku"]).upper()
+        if sku in existing_skus:
+            sku = f"DSLR-{item['wc_id']}-{sku}"[:50]
+        if sku in existing_skus:
+            continue
+
+        slug = str(item["slug"])
+        if slug in existing_slugs:
+            slug = f"{slug[:110]}-{item['wc_id']}"
+        existing_skus.add(sku)
+        existing_slugs.add(slug)
+
+        rows_to_insert.append(
+            (
+                sku,
+                item["name"],
+                slug,
+                brand_ids[item["brand_slug"]],
+                cat_ids[item["category_slug"]],
+                item["product_type"],
+                item["condition"],
+                item["condition_percent"],
+                item["origin_type"],
+                item["test_days"],
+                item["mount_type"],
+                item["price"],
+                item["original_price"],
+                item["stock"],
+                item["warranty_months"],
+                item["is_contact_only"],
+                item["video_url"],
+                item["image_url"],
+                json.dumps(item.get("highlights") or [], ensure_ascii=False),
+                json.dumps([], ensure_ascii=False),
+                json.dumps(item.get("specs") or {}, ensure_ascii=False),
+                item.get("description", ""),
+            )
+        )
+        prod_meta_for_children.append(
+            {
+                "sku": sku,
+                "variants": item.get("variants") or [],
+                "gallery_urls": item.get("gallery_urls") or [],
+            }
+        )
+
+    if rows_to_insert:
+        cur.executemany(
+            """
+            INSERT INTO products (
+                sku, name, slug, brand_id, category_id, product_type,
+                condition, condition_percent, origin_type, test_days,
+                mount_type, price, original_price, stock, warranty_months,
+                is_contact_only, video_url, image_filename, highlights_json,
+                gifts_json, specs, description
+            ) VALUES (
+                %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                %s, %s, %s, %s::jsonb, %s::jsonb, %s::jsonb, %s
+            )
+            ON CONFLICT (sku) DO NOTHING
+            """,
+            rows_to_insert,
+        )
+
+    cur.execute("SELECT id, sku FROM products")
+    sku_to_id = {str(r["sku"]).upper(): int(r["id"]) for r in cur.fetchall()}
+
+    variant_rows = []
+    image_rows = []
+    cur.execute("SELECT DISTINCT product_id FROM product_images")
+    has_gallery = {int(r["product_id"]) for r in cur.fetchall()}
+
+    for meta in prod_meta_for_children:
+        pid = sku_to_id.get(meta["sku"])
+        if not pid:
+            continue
+        for v in meta["variants"]:
+            variant_rows.append(
+                (
+                    pid,
+                    v["sku"],
+                    v["label"],
+                    v["mount_code"],
+                    v["price"],
+                    None,
+                    v["stock"],
+                    bool(v.get("is_default", False)),
+                )
+            )
+        if pid not in has_gallery and meta["gallery_urls"]:
+            for idx, g_url in enumerate(meta["gallery_urls"]):
+                image_rows.append((pid, g_url, idx == 0, idx))
+
+    if variant_rows:
+        cur.executemany(
+            """
+            INSERT INTO product_variants (
+                product_id, sku, variant_label, mount_code, price, original_price, stock, is_default
+            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (sku) DO NOTHING
+            """,
+            variant_rows,
+        )
+
+    if image_rows:
+        cur.executemany(
+            """
+            INSERT INTO product_images (product_id, filename, is_primary, sort_order)
+            VALUES (%s, %s, %s, %s)
+            """,
+            image_rows,
+        )

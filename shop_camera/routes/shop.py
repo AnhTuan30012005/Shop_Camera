@@ -43,19 +43,20 @@ def product_list():
     mount_type = request.args.get("mount", "").strip()
     condition = request.args.get("condition", "").strip()
     origin_type = request.args.get("origin", "").strip()
+    has_video = request.args.get("has_video", "").strip() == "1"
     sort = request.args.get("sort", "newest").strip()
     page = request.args.get("page", 1, type=int)
 
     price_range = request.args.get("price_range", "").strip()
     min_price = None
     max_price = None
-    if price_range == "under_10m":
-        max_price = 10_000_000
-    elif price_range == "10m_30m":
-        min_price = 10_000_000
-        max_price = 30_000_000
-    elif price_range == "over_30m":
-        min_price = 30_000_000
+    if price_range in ("under_10m", "under_15m"):
+        max_price = 15_000_000 if price_range == "under_15m" else 10_000_000
+    elif price_range in ("10m_30m", "15m_to_40m"):
+        min_price = 15_000_000 if price_range == "15m_to_40m" else 10_000_000
+        max_price = 40_000_000 if price_range == "15m_to_40m" else 30_000_000
+    elif price_range in ("over_30m", "over_40m"):
+        min_price = 40_000_000 if price_range == "over_40m" else 30_000_000
 
     result = search_products(
         q=q,
@@ -66,9 +67,10 @@ def product_list():
         origin_type=origin_type,
         min_price=min_price,
         max_price=max_price,
+        has_video=has_video,
         sort=sort,
         page=page,
-        per_page=12,
+        per_page=16,
     )
 
     return render_template(
@@ -85,6 +87,7 @@ def product_list():
             "mount": mount_type,
             "condition": condition,
             "origin": origin_type,
+            "has_video": has_video,
             "price_range": price_range,
             "sort": sort,
         },

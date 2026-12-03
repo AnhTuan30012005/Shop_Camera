@@ -631,3 +631,45 @@ def test_variants_reviews_contact_only_and_rma_routes(client, monkeypatch):
         headers={"X-API-Key": "test-api-key"},
         json={"status": "inspecting", "estimated_cost": 150000},
     ).status_code == 200
+
+
+def test_video_embed_gallery_and_img_url_helpers(client, monkeypatch):
+    _patch_catalog(monkeypatch)
+    video_prod = {
+        **SAMPLE_PRODUCT,
+        "id": 25,
+        "image_filename": "https://dslrdanang.vn/wp-content/uploads/2026/12/1-600x600.jpg",
+        "video_url": "https://www.youtube.com/watch?v=Ym7qD192IrY",
+    }
+    monkeypatch.setattr(
+        shop_routes,
+        "get_product_detail",
+        lambda pid: {
+            "product": video_prod,
+            "units": [],
+            "variants": [],
+            "images": [
+                {"id": 1, "filename": "https://dslrdanang.vn/wp-content/uploads/2026/12/1-600x600.jpg", "is_primary": True},
+                {"id": 2, "filename": "img/products/sony-a7m4.jpg", "is_primary": False},
+            ],
+            "reviews": [],
+            "compatible": [],
+        },
+    )
+    res = client.get("/products/25")
+    body = res.get_data(as_text=True)
+    assert res.status_code == 200
+    assert "https://www.youtube.com/embed/Ym7qD192IrY?rel=0" in body
+    assert "https://dslrdanang.vn/wp-content/uploads/2026/12/1-600x600.jpg" in body
+    assert "/static/img/products/sony-a7m4.jpg" in body
+    assert client.get("/products?has_video=1&page=1").status_code == 200
+
+    # Check helper guards directly via Jinja filters
+    with client.application.test_request_context():
+        yt = client.application.jinja_env.filters["youtube_embed_url"]
+        img = client.application.jinja_env.filters["product_img_url"]
+        assert yt("https://youtu.be/abcDEF12") == "https://www.youtube.com/embed/abcDEF12?rel=0"
+        assert yt("https://evil.example.com/script") == ""
+        assert img("https://cdn.example.com/a.jpg") == "https://cdn.example.com/a.jpg"
+        assert img("img/products/sony-a7m4.jpg") == "/static/img/products/sony-a7m4.jpg"
+        assert img("local.jpg") == "/static/uploads/local.jpg"

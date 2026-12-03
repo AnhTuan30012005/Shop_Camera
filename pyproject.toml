@@ -52,6 +52,7 @@ include = ["shop_camera*"]
 [tool.setuptools.package-data]
 shop_camera = [
     "sql/*.sql",
+    "data/*.json.gz",
     "templates/*.html",
     "templates/admin/*.html",
     "static/css/*",

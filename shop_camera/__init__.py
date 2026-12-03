@@ -1,6 +1,7 @@
 """Application Factory cho hệ thống Shop_Camera."""
 
 import atexit
+import re
 
 from flask import Flask, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_wtf.csrf import CSRFError, CSRFProtect
@@ -41,10 +42,26 @@ def create_app(config_class: type[Config] = Config, skip_db_init: bool = False) 
     def product_img_url(filename: str | None) -> str:
         if not filename:
             return ""
-        clean = str(filename).strip().lstrip("/")
+        clean = str(filename).strip()
+        if clean.startswith(("http://", "https://")):
+            return clean
+        clean = clean.lstrip("/")
         if clean.startswith("img/"):
             return url_for("static", filename=clean)
         return url_for("static", filename=f"uploads/{clean}")
+
+    _yt_rx = re.compile(
+        r"(?:youtube\.com/(?:embed/|watch\?v=|shorts/)|youtu\.be/)([A-Za-z0-9_-]{6,15})",
+        re.I,
+    )
+
+    @app.template_filter("youtube_embed_url")
+    @app.template_global("youtube_embed_url")
+    def youtube_embed_url(url: str | None) -> str:
+        if not url:
+            return ""
+        m = _yt_rx.search(str(url))
+        return f"https://www.youtube.com/embed/{m.group(1)}?rel=0" if m else ""
 
     @app.context_processor
     def inject_globals():
