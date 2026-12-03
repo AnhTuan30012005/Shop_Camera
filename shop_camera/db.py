@@ -1,40 +1,181 @@
-"""Lớp kết nối PostgreSQL thuần sử dụng psycopg + ConnectionPool (không dùng ORM)."""
+"""Lớp kết nối PostgreSQL thuần sử dụng psycopg + ResilientConnectionPool (không ORM)."""
 
+import queue
+import threading
+import time
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 import psycopg
 from flask import Flask, current_app
+from psycopg.pq import TransactionStatus
 from psycopg.rows import dict_row
-from psycopg_pool import ConnectionPool
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "sql" / "schema.sql"
 
 
+class ResilientConnectionPool:
+    """Pool kết nối đồng bộ dùng LifoQueue + BoundedSemaphore, không dùng thread nền."""
+
+    def __init__(
+        self,
+        conninfo: str,
+        *,
+        max_size: int = 8,
+        timeout: float = 15.0,
+        max_idle: float = 90.0,
+        max_lifetime: float = 240.0,
+        ping_after_idle: float = 5.0,
+        kwargs: dict[str, Any] | None = None,
+    ) -> None:
+        self.conninfo = conninfo
+        self.max_size = max_size
+        self.timeout = timeout
+        self.max_idle = max_idle
+        self.max_lifetime = max_lifetime
+        self.ping_after_idle = ping_after_idle
+        self.kwargs = dict(kwargs or {})
+
+        self._pool: queue.LifoQueue[tuple[psycopg.Connection[Any], float, float]] = queue.LifoQueue(
+            maxsize=max_size
+        )
+        self._sem = threading.BoundedSemaphore(max_size)
+        self._closed = False
+        self._lock = threading.Lock()
+        self._connections_num = 0
+
+    @staticmethod
+    def _close_quietly(conn: psycopg.Connection[Any]) -> None:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+    def _is_healthy(self, conn: psycopg.Connection[Any], created_at: float, last_used: float) -> bool:
+        if conn.closed or conn.broken:
+            return False
+        now = time.monotonic()
+        if (now - created_at) > self.max_lifetime or (now - last_used) > self.max_idle:
+            return False
+        if conn.pgconn.transaction_status != TransactionStatus.IDLE:
+            return False
+        if (now - last_used) <= self.ping_after_idle:
+            return True
+
+        was_autocommit = conn.autocommit
+        try:
+            conn.autocommit = True
+            conn.execute("")
+            conn.autocommit = was_autocommit
+            return True
+        except Exception:
+            return False
+
+    def _open_fresh_connection(self) -> tuple[psycopg.Connection[Any], float]:
+        last_exc: Exception | None = None
+        for attempt in range(2):
+            try:
+                conn = psycopg.connect(self.conninfo, **self.kwargs)
+                with self._lock:
+                    self._connections_num += 1
+                return conn, time.monotonic()
+            except psycopg.OperationalError as exc:
+                last_exc = exc
+                if attempt == 0:
+                    time.sleep(0.4)
+        assert last_exc is not None
+        raise last_exc
+
+    def _acquire_conn(self) -> tuple[psycopg.Connection[Any], float]:
+        while True:
+            try:
+                conn, created_at, last_used = self._pool.get_nowait()
+            except queue.Empty:
+                break
+            if self._is_healthy(conn, created_at, last_used):
+                return conn, created_at
+            self._close_quietly(conn)
+
+        return self._open_fresh_connection()
+
+    def _release_conn(self, conn: psycopg.Connection[Any], created_at: float) -> None:
+        now = time.monotonic()
+        if (
+            self._closed
+            or conn.closed
+            or conn.broken
+            or (now - created_at) > self.max_lifetime
+            or conn.pgconn.transaction_status != TransactionStatus.IDLE
+        ):
+            self._close_quietly(conn)
+            return
+
+        try:
+            self._pool.put_nowait((conn, created_at, now))
+        except queue.Full:
+            self._close_quietly(conn)
+
+    @contextmanager
+    def connection(self, timeout: float | None = None):
+        """Cấp phát kết nối khỏe mạnh với giới hạn đồng thời an toàn."""
+        if self._closed:
+            raise RuntimeError("ConnectionPool đã đóng.")
+        wait_timeout = self.timeout if timeout is None else timeout
+        if not self._sem.acquire(timeout=wait_timeout):
+            raise TimeoutError(f"Hết thời gian chờ slot PostgreSQL sau {wait_timeout:.1f}s.")
+        conn: psycopg.Connection[Any] | None = None
+        created_at = time.monotonic()
+        try:
+            conn, created_at = self._acquire_conn()
+            yield conn
+        finally:
+            if conn is not None:
+                self._release_conn(conn, created_at)
+            self._sem.release()
+
+    def get_stats(self) -> dict[str, int]:
+        """Thống kê nhanh trạng thái pool phục vụ kiểm tra vận hành."""
+        return {
+            "pool_max": self.max_size,
+            "pool_available": self._pool.qsize(),
+            "connections_num": self._connections_num,
+        }
+
+    def close(self) -> None:
+        """Đóng toàn bộ kết nối đang nhàn rỗi trong pool."""
+        self._closed = True
+        while True:
+            try:
+                conn, _, _ = self._pool.get_nowait()
+            except queue.Empty:
+                break
+            self._close_quietly(conn)
+
+
 def init_db_pool(app: Flask) -> None:
-    """Khởi tạo ConnectionPool PostgreSQL gắn vào app.extensions."""
+    """Khởi tạo ResilientConnectionPool PostgreSQL gắn vào app.extensions."""
     if app.config.get("SKIP_DB_POOL"):
         return
 
     dsn = app.config["DATABASE_URL"]
-    pool = ConnectionPool(
+    pool = ResilientConnectionPool(
         conninfo=dsn,
-        min_size=0,
-        max_size=5,
-        timeout=25.0,
-        max_idle=120.0,
+        max_size=8,
+        timeout=15.0,
+        max_idle=90.0,
         max_lifetime=240.0,
-        check=ConnectionPool.check_connection,
+        ping_after_idle=5.0,
         kwargs={
             "row_factory": dict_row,
             "connect_timeout": 10,
+            "tcp_user_timeout": 8000,
             "keepalives": 1,
-            "keepalives_idle": 30,
-            "keepalives_interval": 10,
-            "keepalives_count": 3,
+            "keepalives_idle": 20,
+            "keepalives_interval": 5,
+            "keepalives_count": 2,
+            "prepare_threshold": None,
         },
-        open=True,
     )
     app.extensions["db_pool"] = pool
 

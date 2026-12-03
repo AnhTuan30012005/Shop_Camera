@@ -739,3 +739,77 @@ def test_healthz_and_db_read_retry(client, monkeypatch):
     monkeypatch.setattr(db_mod, "get_conn", _fake_get_conn)
     assert db_mod.fetch_one("SELECT 1 AS ok") == {"ok": 1}
     assert attempts["n"] == 2
+
+
+def test_resilient_connection_pool_lifecycle(monkeypatch):
+    import psycopg
+    from psycopg.pq import TransactionStatus
+
+    import shop_camera.db as db_mod
+
+    created = []
+
+    class _MockPgConn:
+        transaction_status = TransactionStatus.IDLE
+
+    class _MockConn:
+        def __init__(self, idx):
+            self.idx = idx
+            self.closed = False
+            self.broken = False
+            self.autocommit = False
+            self.pgconn = _MockPgConn()
+            self.pinged = 0
+
+        def execute(self, sql):
+            self.pinged += 1
+            if self.broken:
+                raise psycopg.OperationalError("dead socket")
+
+        def close(self):
+            self.closed = True
+
+    def _fake_connect(dsn, **kwargs):
+        if kwargs.get("_fail"):
+            raise psycopg.OperationalError("transient error")
+        c = _MockConn(len(created) + 1)
+        created.append(c)
+        return c
+
+    monkeypatch.setattr(db_mod.psycopg, "connect", _fake_connect)
+    monkeypatch.setattr(db_mod.time, "sleep", lambda _: None)
+
+    pool = db_mod.ResilientConnectionPool("postgresql://test", max_size=2, ping_after_idle=-1.0)
+    with pool.connection() as c1:
+        assert c1.idx == 1
+    assert pool.get_stats()["pool_available"] == 1
+
+    # Healthy idle connection is reused after ping
+    with pool.connection() as c_reuse:
+        assert c_reuse.idx == 1
+        assert c_reuse.pinged >= 1
+
+    # Broken pooled connection is evicted and replaced cleanly
+    created[0].broken = True
+    with pool.connection() as c2:
+        assert c2.idx == 2
+        assert created[0].closed is True
+
+    # Failed connect when pool empty releases semaphore cleanly so next request still works
+    created[1].broken = True
+    monkeypatch.setattr(
+        db_mod.psycopg,
+        "connect",
+        lambda dsn, **kw: (_ for _ in ()).throw(psycopg.OperationalError("wake up")),
+    )
+    with pytest.raises(psycopg.OperationalError):
+        with pool.connection():
+            pass
+
+    monkeypatch.setattr(db_mod.psycopg, "connect", _fake_connect)
+    with pool.connection() as c3:
+        assert c3.idx == 3
+
+    pool.close()
+    assert created[2].closed is True
+    assert pool.get_stats()["pool_available"] == 0
