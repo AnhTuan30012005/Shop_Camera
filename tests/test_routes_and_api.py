@@ -88,6 +88,8 @@ def test_storefront_catalog_detail_compare(client, monkeypatch):
     assert "row-cols-2" in html
     assert 'id="mobileNavDrawer"' in html
     assert 'id="mobileFilterDrawer"' in html
+    assert "<span>Admin</span>" not in html
+    assert "Đăng nhập Admin" not in html
 
     res_detail = client.get("/products/1")
     assert res_detail.status_code == 200

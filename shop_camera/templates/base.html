@@ -110,11 +110,12 @@
                         <span class="header-count-badge">{{ cart_count }}</span>
                         {% endif %}
                     </a>
-                    <a class="header-action-pill"
-                       href="{{ url_for('admin.dashboard') if admin_user else url_for('admin.login') }}">
+                    {% if admin_user %}
+                    <a class="header-action-pill" href="{{ url_for('admin.dashboard') }}">
                         <i class="bi bi-shield-lock"></i>
-                        <span>{{ 'Quản trị' if admin_user else 'Admin' }}</span>
+                        <span>Quản trị</span>
                     </a>
+                    {% endif %}
                 </nav>
             </div>
         </div>
@@ -159,11 +160,12 @@
                 <i class="bi bi-chevron-right text-muted"></i>
                 {% endif %}
             </a>
-            <a class="mobile-drawer-link"
-               href="{{ url_for('admin.dashboard') if admin_user else url_for('admin.login') }}">
-                <span class="d-flex align-items-center gap-2"><i class="bi bi-shield-lock-fill text-dark"></i>{{ 'Bảng Quản trị' if admin_user else 'Đăng nhập Admin' }}</span>
+            {% if admin_user %}
+            <a class="mobile-drawer-link" href="{{ url_for('admin.dashboard') }}">
+                <span class="d-flex align-items-center gap-2"><i class="bi bi-shield-lock-fill text-dark"></i>Bảng Quản trị</span>
                 <i class="bi bi-chevron-right text-muted"></i>
             </a>
+            {% endif %}
         </nav>
 
         <div class="border-top pt-3 mt-4 small text-muted d-grid gap-2">
