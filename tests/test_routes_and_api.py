@@ -354,6 +354,10 @@ def test_rest_api_v1_endpoints(client, monkeypatch):
         lambda **kw: {"id": 7, "status": kw["new_status"]},
     )
 
+    res_livez = client.get("/healthz")
+    assert res_livez.status_code == 200
+    assert res_livez.get_json() == {"status": "ok"}
+
     assert client.get("/api/v1/health").get_json()["database"] == "connected"
     assert client.get("/api/v1/brands").status_code == 200
     assert client.get("/api/v1/categories").status_code == 200
@@ -673,3 +677,61 @@ def test_video_embed_gallery_and_img_url_helpers(client, monkeypatch):
         assert img("https://cdn.example.com/a.jpg") == "https://cdn.example.com/a.jpg"
         assert img("img/products/sony-a7m4.jpg") == "/static/img/products/sony-a7m4.jpg"
         assert img("local.jpg") == "/static/uploads/local.jpg"
+
+
+def test_healthz_and_db_read_retry(client, monkeypatch):
+    from contextlib import contextmanager
+
+    import psycopg
+
+    import shop_camera.db as db_mod
+
+    res_livez = client.get("/healthz")
+    assert res_livez.status_code == 200
+    assert res_livez.get_json() == {"status": "ok"}
+
+    monkeypatch.setattr(
+        api_routes,
+        "check_db_health",
+        lambda: (_ for _ in ()).throw(RuntimeError("pool timeout")),
+    )
+    res_503 = client.get("/api/v1/health")
+    assert res_503.status_code == 503
+    assert res_503.get_json()["database"] == "disconnected"
+
+    attempts = {"n": 0}
+
+    class _FakeCursor:
+        def execute(self, sql, params):
+            if attempts["n"] == 1:
+                raise psycopg.OperationalError("server closed the connection unexpectedly")
+
+        def fetchone(self):
+            return {"ok": 1}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+    class _FakeConn:
+        closed = False
+
+        def cursor(self):
+            return _FakeCursor()
+
+        def commit(self):
+            pass
+
+        def rollback(self):
+            pass
+
+    @contextmanager
+    def _fake_get_conn():
+        attempts["n"] += 1
+        yield _FakeConn()
+
+    monkeypatch.setattr(db_mod, "get_conn", _fake_get_conn)
+    assert db_mod.fetch_one("SELECT 1 AS ok") == {"ok": 1}
+    assert attempts["n"] == 2
