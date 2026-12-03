@@ -38,15 +38,19 @@
                     </div>
                 </div>
                 <div class="row g-3 mb-3">
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <label class="form-label fw-bold">{{ form.condition.label.text }}</label>
                         {{ form.condition(class="form-select") }}
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-3">
                         <label class="form-label fw-bold">{{ form.condition_percent.label.text }}</label>
                         {{ form.condition_percent(class="form-control") }}
                     </div>
-                    <div class="col-md-4">
+                    <div class="col-md-3">
+                        <label class="form-label fw-bold">{{ form.origin_type.label.text }}</label>
+                        {{ form.origin_type(class="form-select") }}
+                    </div>
+                    <div class="col-md-3">
                         <label class="form-label fw-bold">{{ form.mount_type.label.text }}</label>
                         {{ form.mount_type(class="form-select") }}
                     </div>
@@ -60,14 +64,26 @@
                         <label class="form-label fw-bold">{{ form.original_price.label.text }}</label>
                         {{ form.original_price(class="form-control") }}
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <label class="form-label fw-bold">{{ form.stock.label.text }}</label>
                         {{ form.stock(class="form-control") }}
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <label class="form-label fw-bold">{{ form.warranty_months.label.text }}</label>
                         {{ form.warranty_months(class="form-control") }}
                     </div>
+                    <div class="col-md-2">
+                        <label class="form-label fw-bold">{{ form.test_days.label.text }}</label>
+                        {{ form.test_days(class="form-control") }}
+                    </div>
+                </div>
+                <div class="form-check form-switch mb-3">
+                    {{ form.is_contact_only(class="form-check-input") }}
+                    <label class="form-check-label fw-semibold" for="{{ form.is_contact_only.id }}">{{ form.is_contact_only.label.text }}</label>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label fw-bold">{{ form.gifts_json.label.text }}</label>
+                    {{ form.gifts_json(class="form-control font-monospace", rows="2") }}
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-bold">{{ form.specs_json.label.text }}</label>
@@ -107,6 +123,36 @@
                 <div class="mb-3">{{ unit_form.cosmetic_note(class="form-control form-control-sm", placeholder="Ghi chú ngoại hình") }}</div>
                 <button type="submit" class="btn btn-success btn-sm w-100">+ Thêm Serial</button>
             </form>
+        </div>
+
+        <div class="card border-0 shadow-sm p-3 mb-3">
+            <h6 class="fw-bold mb-2">Biến thể Kit / Ngàm / Màu ({{ variants|length }})</h6>
+            <ul class="list-group list-group-flush small mb-3">
+                {% for v in variants %}
+                <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+                    <div>
+                        <strong>{{ v.variant_label }}</strong>
+                        <div class="text-muted">{{ v.sku }} {% if v.mount_code %}· {{ v.mount_code }}{% endif %}</div>
+                    </div>
+                    <span class="text-danger fw-bold">{{ v.price | vnd }} (SL: {{ v.stock }})</span>
+                </li>
+                {% else %}
+                <li class="list-group-item px-0 text-muted">Dùng cấu hình mặc định.</li>
+                {% endfor %}
+            </ul>
+            {% if variant_form %}
+            <form method="POST" action="{{ url_for('admin.add_variant', product_id=product.id) }}">
+                {{ variant_form.hidden_tag() }}
+                <div class="mb-2">{{ variant_form.sku(class="form-control form-control-sm", placeholder="SKU biến thể (VD: LW-55-Z)") }}</div>
+                <div class="mb-2">{{ variant_form.variant_label(class="form-control form-control-sm", placeholder="Tên phiên bản (VD: Ngàm Nikon Z)") }}</div>
+                <div class="row g-2 mb-2">
+                    <div class="col-6">{{ variant_form.mount_code(class="form-control form-control-sm", placeholder="Ngàm (Sony E...)") }}</div>
+                    <div class="col-6">{{ variant_form.stock(class="form-control form-control-sm", placeholder="Kho") }}</div>
+                </div>
+                <div class="mb-2">{{ variant_form.price(class="form-control form-control-sm", placeholder="Giá bán VNĐ") }}</div>
+                <button type="submit" class="btn btn-outline-primary btn-sm w-100">+ Thêm biến thể</button>
+            </form>
+            {% endif %}
         </div>
 
         <div class="card border-0 shadow-sm p-3">

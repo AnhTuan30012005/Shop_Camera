@@ -44,12 +44,12 @@
                     <td class="text-end fw-semibold">{{ item.unit_price | vnd }}</td>
                     <td class="text-center">
                         <div class="btn-group btn-group-sm">
-                            <form method="POST" action="{{ url_for('shop.update_cart', product_id=item.product.id, action='decrease') }}">
+                            <form method="POST" action="{{ url_for('shop.update_cart', cart_key=item.get('key', item.product.id), action='decrease') }}">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-outline-secondary">−</button>
                             </form>
                             <span class="btn btn-light disabled text-dark fw-bold">{{ item.quantity }}</span>
-                            <form method="POST" action="{{ url_for('shop.update_cart', product_id=item.product.id, action='increase') }}">
+                            <form method="POST" action="{{ url_for('shop.update_cart', cart_key=item.get('key', item.product.id), action='increase') }}">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="btn btn-outline-secondary" {% if item.is_max %}disabled{% endif %}>+</button>
                             </form>
@@ -57,7 +57,7 @@
                     </td>
                     <td class="text-end fw-bold text-danger">{{ item.line_total | vnd }}</td>
                     <td class="text-center">
-                        <form method="POST" action="{{ url_for('shop.update_cart', product_id=item.product.id, action='remove') }}">
+                        <form method="POST" action="{{ url_for('shop.update_cart', cart_key=item.get('key', item.product.id), action='remove') }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                             <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
                         </form>

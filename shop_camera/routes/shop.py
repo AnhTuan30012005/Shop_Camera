@@ -1,10 +1,11 @@
-"""Blueprint giao diện khách hàng: Catalog, Chi tiết, So sánh, Giỏ hàng, Đặt hàng, Bảo hành."""
+"""Blueprint giao diện khách hàng: Catalog, Biến thể, Chi tiết, So sánh, Giỏ hàng, Đặt hàng, Bảo hành & RMA."""
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 
-from shop_camera.forms import CheckoutForm
-from shop_camera.services.cart import get_cart_details
+from shop_camera.forms import CheckoutForm, ProductReviewForm, ServiceTicketForm
+from shop_camera.services.cart import get_cart_details, make_cart_key, parse_cart_key
 from shop_camera.services.catalog import (
+    add_product_review,
     get_compare_products,
     get_product_detail,
     list_brands,
@@ -13,7 +14,12 @@ from shop_camera.services.catalog import (
     search_products,
 )
 from shop_camera.services.orders import OrderError, create_order, get_order_detail
-from shop_camera.services.warranty import lookup_warranties
+from shop_camera.services.warranty import (
+    ServiceTicketError,
+    create_service_ticket,
+    lookup_service_tickets,
+    lookup_warranties,
+)
 
 shop_bp = Blueprint("shop", __name__)
 
@@ -36,6 +42,7 @@ def product_list():
     brand_slug = request.args.get("brand", "").strip()
     mount_type = request.args.get("mount", "").strip()
     condition = request.args.get("condition", "").strip()
+    origin_type = request.args.get("origin", "").strip()
     sort = request.args.get("sort", "newest").strip()
     page = request.args.get("page", 1, type=int)
 
@@ -56,6 +63,7 @@ def product_list():
         brand_slug=brand_slug,
         mount_type=mount_type,
         condition=condition,
+        origin_type=origin_type,
         min_price=min_price,
         max_price=max_price,
         sort=sort,
@@ -76,6 +84,7 @@ def product_list():
             "brand": brand_slug,
             "mount": mount_type,
             "condition": condition,
+            "origin": origin_type,
             "price_range": price_range,
             "sort": sort,
         },
@@ -84,25 +93,57 @@ def product_list():
 
 @shop_bp.route("/products/<int:product_id>")
 def product_detail(product_id: int):
-    """Trang chi tiết máy ảnh / ống kính, kèm bảng specs và gợi ý tương thích ngàm."""
+    """Trang chi tiết máy ảnh / ống kính, biến thể Kit/Ngàm, Quà tặng, Đánh giá & Tương thích ngàm."""
     detail = get_product_detail(product_id)
     if not detail:
         abort(404, description=f"Không tìm thấy sản phẩm #{product_id}.")
 
+    variants = detail.get("variants") or []
+    req_vid = request.args.get("variant_id", type=int)
+    selected_variant = next((v for v in variants if v["id"] == req_vid), None)
+    if not selected_variant and variants:
+        selected_variant = variants[0]
+
     cart = _get_session_cart()
-    in_cart = int(cart.get(str(product_id), 0))
-    stock = int(detail["product"]["stock"])
-    max_addable = max(0, stock - in_cart)
+    active_key = make_cart_key(product_id, selected_variant["id"] if selected_variant else None)
+    in_cart = int(cart.get(active_key, cart.get(str(product_id), 0)))
+    active_stock = int(selected_variant["stock"] if selected_variant else detail["product"]["stock"])
+    max_addable = max(0, active_stock - in_cart)
 
     return render_template(
         "product_detail.html",
         product=detail["product"],
-        units=detail["units"],
-        images=detail["images"],
-        compatible=detail["compatible"],
+        variants=variants,
+        selected_variant=selected_variant,
+        units=detail.get("units", []),
+        images=detail.get("images", []),
+        reviews=detail.get("reviews", []),
+        compatible=detail.get("compatible", []),
+        review_form=ProductReviewForm(),
         in_cart=in_cart,
         max_addable=max_addable,
     )
+
+
+@shop_bp.route("/products/<int:product_id>/reviews", methods=["POST"])
+def submit_review(product_id: int):
+    """Gửi đánh giá 1–5 sao cho sản phẩm theo mô hình PRG."""
+    detail = get_product_detail(product_id)
+    if not detail:
+        abort(404, description="Sản phẩm không tồn tại.")
+
+    form = ProductReviewForm()
+    if form.validate_on_submit():
+        add_product_review(
+            product_id=product_id,
+            reviewer_name=form.reviewer_name.data or "",
+            rating=form.rating.data or 5,
+            comment=form.comment.data or "",
+        )
+        flash("Cảm ơn bạn đã gửi đánh giá thiết bị!", "success")
+    else:
+        flash("Vui lòng nhập đầy đủ tên và nội dung đánh giá.", "warning")
+    return redirect(url_for("shop.product_detail", product_id=product_id) + "#reviews")
 
 
 @shop_bp.route("/compare")
@@ -142,51 +183,67 @@ def view_cart():
 
 @shop_bp.route("/cart/add/<int:product_id>", methods=["POST"])
 def add_to_cart(product_id: int):
-    """Thêm sản phẩm vào giỏ hàng Session (kiểm tra tồn kho thực tế)."""
+    """Thêm sản phẩm (hoặc biến thể đã chọn) vào giỏ hàng Session."""
     detail = get_product_detail(product_id)
     if not detail:
         abort(404, description="Sản phẩm không tồn tại.")
 
     product = detail["product"]
-    stock = int(product["stock"])
+    if product.get("is_contact_only") or int(product.get("price", 0)) <= 0:
+        flash(f"'{product['name']}' là hàng Liên hệ báo giá/đặt trước, vui lòng liên hệ trực tiếp cửa hàng.", "info")
+        return redirect(url_for("shop.product_detail", product_id=product_id))
+
+    variants = detail.get("variants") or []
+    req_vid = request.form.get("variant_id", type=int)
+    chosen_variant = next((v for v in variants if v["id"] == req_vid), None)
+    if not chosen_variant and variants:
+        chosen_variant = variants[0]
+
+    stock = int(chosen_variant["stock"] if chosen_variant else product["stock"])
+    label = f" ({chosen_variant['variant_label']})" if chosen_variant else ""
     if stock <= 0:
-        flash(f"'{product['name']}' hiện đã hết hàng.", "warning")
+        flash(f"'{product['name']}{label}' hiện đã hết hàng.", "warning")
         return redirect(request.referrer or url_for("shop.product_list"))
 
     req_qty = request.form.get("quantity", 1, type=int) or 1
     req_qty = max(1, req_qty)
 
     cart = _get_session_cart()
-    key = str(product_id)
+    key = make_cart_key(product_id, chosen_variant["id"] if chosen_variant else None)
     current_qty = int(cart.get(key, 0))
     new_qty = min(current_qty + req_qty, stock)
     added = new_qty - current_qty
 
     if added <= 0:
         flash(
-            f"Bạn đã chọn tối đa {stock} chiếc '{product['name']}' hiện có trong kho.",
+            f"Bạn đã chọn tối đa {stock} chiếc '{product['name']}{label}' hiện có trong kho.",
             "warning",
         )
     else:
         cart[key] = new_qty
         _save_session_cart(cart)
-        flash(f"Đã thêm {added} × {product['name']} vào giỏ hàng.", "success")
+        flash(f"Đã thêm {added} × {product['name']}{label} vào giỏ hàng.", "success")
 
     return redirect(request.referrer or url_for("shop.product_list"))
 
 
-@shop_bp.route("/cart/update/<int:product_id>/<action>", methods=["POST"])
-def update_cart(product_id: int, action: str):
+@shop_bp.route("/cart/update/<cart_key>/<action>", methods=["POST"])
+def update_cart(cart_key: str, action: str):
     """Cập nhật số lượng trong giỏ hàng (increase, decrease, remove) theo mẫu PRG."""
     cart = _get_session_cart()
-    key = str(product_id)
-    if key in cart:
-        detail = get_product_detail(product_id)
+    pair = parse_cart_key(cart_key)
+    key = make_cart_key(pair[0], pair[1]) if pair else cart_key
+
+    if key in cart and pair:
+        pid, vid = pair
+        detail = get_product_detail(pid)
         if not detail:
             cart.pop(key, None)
         else:
             product = detail["product"]
-            stock = int(product["stock"])
+            variants = detail.get("variants") or []
+            variant = next((v for v in variants if v["id"] == vid), None) if vid else None
+            stock = int(variant["stock"] if variant else product["stock"])
             if action == "increase":
                 if cart[key] < stock:
                     cart[key] += 1
@@ -224,7 +281,7 @@ def checkout():
     form = CheckoutForm()
     if form.validate_on_submit():
         quantities = {
-            int(item["product"]["id"]): int(item["quantity"])
+            item.get("key", item["product"]["id"]): int(item["quantity"])
             for item in cart_data["items"]
         }
         try:
@@ -266,7 +323,50 @@ def order_confirmation(order_code: str):
 
 @shop_bp.route("/warranty")
 def warranty_lookup():
-    """Trang tra cứu bảo hành công khai theo Serial Number, Mã phiếu hoặc SĐT."""
+    """Trang Tra cứu Bảo hành & Tiến độ Phiếu Sửa chữa / Đặt lịch RMA."""
     q = request.args.get("q", "").strip()
+    tab = request.args.get("tab", "lookup").strip()
     results = lookup_warranties(q) if q else []
-    return render_template("warranty.html", q=q, results=results)
+    tickets = lookup_service_tickets(q) if q else []
+    return render_template(
+        "warranty.html",
+        q=q,
+        tab=tab,
+        results=results,
+        tickets=tickets,
+        ticket_form=ServiceTicketForm(),
+    )
+
+
+@shop_bp.route("/warranty/ticket", methods=["POST"])
+def book_service_ticket():
+    """Khách hàng đặt lịch vệ sinh cảm biến / bảo hành 1 đổi 1 / sửa chữa (RMA)."""
+    form = ServiceTicketForm()
+    if form.validate_on_submit():
+        try:
+            ticket = create_service_ticket(
+                customer_name=form.customer_name.data or "",
+                customer_phone=form.customer_phone.data or "",
+                device_name=form.device_name.data or "",
+                serial_number=form.serial_number.data or "",
+                service_type=form.service_type.data or "cleaning_calibration",
+                shutter_count=form.shutter_count.data,
+                received_accessories=form.received_accessories.data or "",
+                issue_description=form.issue_description.data or "",
+            )
+            flash(
+                f"Đã tiếp nhận yêu cầu! Mã phiếu RMA của bạn là {ticket['ticket_code']}.",
+                "success",
+            )
+            return redirect(url_for("shop.warranty_lookup", q=ticket["ticket_code"], tab="lookup"))
+        except ServiceTicketError as exc:
+            flash(str(exc), "danger")
+
+    return render_template(
+        "warranty.html",
+        q="",
+        tab="booking",
+        results=[],
+        tickets=[],
+        ticket_form=form,
+    )

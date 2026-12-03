@@ -1,10 +1,28 @@
-"""Nghiệp vụ giỏ hàng theo Session: luôn lấy giá live từ PostgreSQL và kiểm tra tương thích ngàm."""
+"""Nghiệp vụ giỏ hàng theo Session: lấy giá & tồn kho live từ PostgreSQL (hỗ trợ biến thể Kit/Ngàm)."""
 
 from typing import Any
 
 from flask import current_app
 
 from shop_camera.db import fetch_all
+
+
+def parse_cart_key(raw_key: Any) -> tuple[int, int | None] | None:
+    """Tách key giỏ hàng dạng 'pid' hoặc 'pid:variant_id' thành bộ số nguyên hợp lệ."""
+    try:
+        s = str(raw_key).strip()
+        if ":" in s:
+            pid_s, vid_s = s.split(":", 1)
+            pid, vid = int(pid_s), int(vid_s)
+            return (pid, vid) if pid > 0 and vid > 0 else None
+        pid = int(s)
+        return (pid, None) if pid > 0 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def make_cart_key(product_id: int, variant_id: int | None = None) -> str:
+    return f"{product_id}:{variant_id}" if variant_id else str(product_id)
 
 
 def _calc_shipping_and_deposit(
@@ -31,21 +49,18 @@ def _calc_shipping_and_deposit(
 
 
 def check_mount_compatibility(items: list[dict[str, Any]]) -> list[str]:
-    """
-    Kiểm tra sự tương thích ngàm ống kính giữa Body và Lens đang nằm trong giỏ hàng.
-    Trả về danh sách cảnh báo nếu có cặp Body và Lens khác ngàm.
-    """
+    """Kiểm tra tương thích ngàm ống kính giữa Body và Lens đang nằm trong giỏ hàng."""
     body_mounts = {
-        it["product"]["mount_type"]
+        it.get("mount_code") or it["product"]["mount_type"]
         for it in items
         if it["product"]["product_type"] in ("body", "combo")
-        and it["product"]["mount_type"] not in ("", "Universal")
+        and (it.get("mount_code") or it["product"]["mount_type"]) not in ("", "Universal")
     }
     lens_mounts = {
-        it["product"]["mount_type"]
+        it.get("mount_code") or it["product"]["mount_type"]
         for it in items
         if it["product"]["product_type"] == "lens"
-        and it["product"]["mount_type"] not in ("", "Universal")
+        and (it.get("mount_code") or it["product"]["mount_type"]) not in ("", "Universal")
     }
 
     warnings: list[str] = []
@@ -66,18 +81,30 @@ def get_cart_details(
     payment_method: str = "cod",
 ) -> dict[str, Any]:
     """
-    Truy vấn giá & tồn kho thực tế từ PostgreSQL cho giỏ hàng trong Session.
-    Trả về giỏ đã chuẩn hóa (khớp tồn kho), tổng tiền và cảnh báo tương thích ngàm.
+    Truy vấn giá & tồn kho thực tế từ PostgreSQL cho giỏ hàng Session.
+    Hỗ trợ cả khóa truyền thống 'product_id' lẫn 'product_id:variant_id'.
     """
-    parsed: dict[int, int] = {}
+    parsed: list[tuple[str, int, int | None, int]] = []
+    product_ids: list[int] = []
+    variant_ids: list[int] = []
+
     for k, v in (raw_cart or {}).items():
+        pair = parse_cart_key(k)
+        if not pair:
+            continue
         try:
-            pid = int(k)
             qty = int(v)
-            if pid > 0 and qty > 0:
-                parsed[pid] = qty
         except (TypeError, ValueError):
             continue
+        if qty <= 0:
+            continue
+        pid, vid = pair
+        norm_key = make_cart_key(pid, vid)
+        parsed.append((norm_key, pid, vid, qty))
+        if pid not in product_ids:
+            product_ids.append(pid)
+        if vid and vid not in variant_ids:
+            variant_ids.append(vid)
 
     if not parsed:
         return {
@@ -99,37 +126,62 @@ def get_cart_details(
         JOIN categories c ON c.id = p.category_id
         WHERE p.id = ANY(%s) AND p.is_active = TRUE
         """,
-        (list(parsed.keys()),),
+        (product_ids,),
     )
     row_map = {r["id"]: r for r in rows}
+
+    variant_map: dict[int, dict[str, Any]] = {}
+    if variant_ids:
+        vrows = fetch_all(
+            """
+            SELECT id, product_id, sku, variant_label, mount_code, price, stock
+            FROM product_variants
+            WHERE id = ANY(%s) AND is_active = TRUE
+            """,
+            (variant_ids,),
+        )
+        variant_map = {v["id"]: v for v in vrows}
 
     items: list[dict[str, Any]] = []
     updated_session_cart: dict[str, int] = {}
     subtotal = 0
     total_qty = 0
 
-    for pid, req_qty in parsed.items():
+    for norm_key, pid, vid, req_qty in parsed:
         product = row_map.get(pid)
-        if not product or product["stock"] <= 0:
+        if not product or product.get("is_contact_only"):
             continue
 
-        actual_qty = min(req_qty, int(product["stock"]))
-        if actual_qty <= 0:
+        variant = variant_map.get(vid) if vid else None
+        if vid and (not variant or variant["product_id"] != pid):
             continue
 
-        unit_price = int(product["price"])
+        avail_stock = int(variant["stock"] if variant else product["stock"])
+        if avail_stock <= 0:
+            continue
+
+        actual_qty = min(req_qty, avail_stock)
+        unit_price = int(variant["price"] if variant else product["price"])
+        if unit_price <= 0:
+            continue
+
         line_total = unit_price * actual_qty
         subtotal += line_total
         total_qty += actual_qty
-        updated_session_cart[str(pid)] = actual_qty
+        updated_session_cart[norm_key] = actual_qty
 
         items.append(
             {
+                "key": norm_key,
                 "product": product,
+                "variant": variant,
+                "variant_id": variant["id"] if variant else None,
+                "variant_label": variant["variant_label"] if variant else "",
+                "mount_code": (variant.get("mount_code") if variant else "") or product["mount_type"],
                 "quantity": actual_qty,
                 "unit_price": unit_price,
                 "line_total": line_total,
-                "is_max": actual_qty >= int(product["stock"]),
+                "is_max": actual_qty >= avail_stock,
                 "adjusted": actual_qty < req_qty,
             }
         )

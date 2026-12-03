@@ -1,11 +1,11 @@
-"""Nghiệp vụ danh mục, sản phẩm, bộ lọc thông số, tương thích ngàm và so sánh máy ảnh."""
+"""Nghiệp vụ danh mục, sản phẩm, biến thể Kit/Ngàm, bộ lọc thông số, đánh giá và so sánh máy ảnh."""
 
 import json
 import re
 import unicodedata
 from typing import Any
 
-from shop_camera.db import fetch_all, fetch_one
+from shop_camera.db import execute_sql, fetch_all, fetch_one
 
 
 def slugify_vn(text: str) -> str:
@@ -15,6 +15,24 @@ def slugify_vn(text: str) -> str:
     ascii_text = normalized.encode("ascii", "ignore").decode("ascii")
     slug = re.sub(r"[^a-zA-Z0-9]+", "-", ascii_text.lower()).strip("-")
     return slug or "san-pham"
+
+
+def _parse_json_field(raw: Any, default: Any) -> Any:
+    if raw is None or raw == "":
+        return default
+    if isinstance(raw, str):
+        try:
+            return json.loads(raw)
+        except json.JSONDecodeError:
+            return default
+    return raw
+
+
+def _hydrate_product(item: dict[str, Any]) -> dict[str, Any]:
+    item["specs"] = _parse_json_field(item.get("specs"), {})
+    item["gifts_json"] = _parse_json_field(item.get("gifts_json"), [])
+    item["highlights_json"] = _parse_json_field(item.get("highlights_json"), [])
+    return item
 
 
 def list_brands() -> list[dict[str, Any]]:
@@ -46,16 +64,19 @@ def list_categories() -> list[dict[str, Any]]:
 
 
 def list_mount_types() -> list[str]:
-    """Lấy danh sách các chuẩn ngàm hiện có trong hệ thống."""
+    """Lấy danh sách các chuẩn ngàm hiện có từ cả sản phẩm và biến thể đa ngàm."""
     rows = fetch_all(
         """
-        SELECT DISTINCT mount_type
-        FROM products
-        WHERE is_active = TRUE AND mount_type <> ''
-        ORDER BY mount_type ASC
+        SELECT DISTINCT mount_val AS mount_type
+        FROM (
+            SELECT mount_type AS mount_val FROM products WHERE is_active = TRUE AND mount_type <> ''
+            UNION
+            SELECT mount_code AS mount_val FROM product_variants WHERE is_active = TRUE AND mount_code <> ''
+        ) m
+        ORDER BY mount_val ASC
         """
     )
-    return [r["mount_type"] for r in rows]
+    return [r.get("mount_type") or r.get("mount_val", "") for r in rows if (r.get("mount_type") or r.get("mount_val"))]
 
 
 def search_products(
@@ -65,6 +86,7 @@ def search_products(
     brand_slug: str = "",
     mount_type: str = "",
     condition: str = "",
+    origin_type: str = "",
     min_price: int | None = None,
     max_price: int | None = None,
     sort: str = "newest",
@@ -73,7 +95,7 @@ def search_products(
     active_only: bool = True,
     stock_filter: str = "all",
 ) -> dict[str, Any]:
-    """Truy vấn danh sách sản phẩm phân trang và lọc đa điều kiện."""
+    """Truy vấn danh sách sản phẩm phân trang và lọc đa điều kiện (gồm biến thể đa ngàm)."""
     clauses: list[str] = []
     params: list[Any] = []
 
@@ -81,9 +103,9 @@ def search_products(
         clauses.append("p.is_active = TRUE")
 
     if q:
-        clauses.append("(p.name ILIKE %s OR p.sku ILIKE %s OR b.name ILIKE %s)")
+        clauses.append("(p.name ILIKE %s OR p.sku ILIKE %s OR b.name ILIKE %s OR p.mount_type ILIKE %s)")
         like_q = f"%{q}%"
-        params.extend([like_q, like_q, like_q])
+        params.extend([like_q, like_q, like_q, like_q])
 
     if category_slug:
         clauses.append("c.slug = %s")
@@ -94,12 +116,20 @@ def search_products(
         params.append(brand_slug)
 
     if mount_type:
-        clauses.append("p.mount_type = %s")
-        params.append(mount_type)
+        clauses.append(
+            "(p.mount_type = %s OR EXISTS ("
+            "SELECT 1 FROM product_variants pv "
+            "WHERE pv.product_id = p.id AND pv.is_active = TRUE AND pv.mount_code = %s))"
+        )
+        params.extend([mount_type, mount_type])
 
     if condition in ("new", "used"):
         clauses.append("p.condition = %s")
         params.append(condition)
+
+    if origin_type in ("official_new", "imported_new", "used"):
+        clauses.append("p.origin_type = %s")
+        params.append(origin_type)
 
     if min_price is not None:
         clauses.append("p.price >= %s")
@@ -120,8 +150,8 @@ def search_products(
 
     sort_map = {
         "newest": "p.created_at DESC, p.id DESC",
-        "price_asc": "p.price ASC, p.id DESC",
-        "price_desc": "p.price DESC, p.id DESC",
+        "price_asc": "p.is_contact_only ASC, p.price ASC, p.id DESC",
+        "price_desc": "p.is_contact_only ASC, p.price DESC, p.id DESC",
         "name_asc": "p.name ASC",
     }
     order_sql = sort_map.get(sort, sort_map["newest"])
@@ -156,8 +186,7 @@ def search_products(
     )
 
     for item in items:
-        if isinstance(item.get("specs"), str):
-            item["specs"] = json.loads(item["specs"] or "{}")
+        _hydrate_product(item)
 
     return {
         "items": items,
@@ -171,7 +200,7 @@ def search_products(
 
 
 def get_product_detail(product_id: int) -> dict[str, Any] | None:
-    """Lấy đầy đủ thông tin sản phẩm, danh sách serial sẵn có và sản phẩm tương thích ngàm."""
+    """Lấy đầy đủ thông tin sản phẩm, biến thể Kit/Ngàm, serial, đánh giá và sản phẩm khớp ngàm."""
     product = fetch_one(
         """
         SELECT p.*, b.name AS brand_name, b.slug AS brand_slug,
@@ -186,8 +215,17 @@ def get_product_detail(product_id: int) -> dict[str, Any] | None:
     if not product:
         return None
 
-    if isinstance(product.get("specs"), str):
-        product["specs"] = json.loads(product["specs"] or "{}")
+    _hydrate_product(product)
+
+    variants = fetch_all(
+        """
+        SELECT id, product_id, sku, variant_label, mount_code, price, original_price, stock, is_default
+        FROM product_variants
+        WHERE product_id = %s AND is_active = TRUE
+        ORDER BY is_default DESC, id ASC
+        """,
+        (product_id,),
+    )
 
     units = fetch_all(
         """
@@ -209,22 +247,47 @@ def get_product_detail(product_id: int) -> dict[str, Any] | None:
         (product_id,),
     )
 
+    reviews = fetch_all(
+        """
+        SELECT id, reviewer_name, rating, comment, created_at
+        FROM product_reviews
+        WHERE product_id = %s
+        ORDER BY created_at DESC, id DESC
+        """,
+        (product_id,),
+    )
+
     compatible = get_compatible_products(product)
 
     return {
         "product": product,
+        "variants": variants,
         "units": units,
         "images": images,
+        "reviews": reviews,
         "compatible": compatible,
     }
+
+
+def add_product_review(product_id: int, reviewer_name: str, rating: int, comment: str) -> int:
+    """Lưu đánh giá sản phẩm (1–5 sao)."""
+    safe_rating = max(1, min(5, int(rating)))
+    row = execute_sql(
+        """
+        INSERT INTO product_reviews (product_id, reviewer_name, rating, comment)
+        VALUES (%s, %s, %s, %s)
+        RETURNING id
+        """,
+        (product_id, reviewer_name.strip(), safe_rating, comment.strip()),
+    )
+    return int(row["id"])
 
 
 def get_compatible_products(product: dict[str, Any], limit: int = 4) -> list[dict[str, Any]]:
     """
     Tìm sản phẩm tương thích dựa trên loại và ngàm ống kính (mount_type):
-    - Nếu đang xem Body hoặc Combo -> Gợi ý Lens cùng mount_type
-    - Nếu đang xem Lens -> Gợi ý Body/Combo cùng mount_type
-    - Kèm phụ kiện Universal
+    - Body/Combo -> Gợi ý Lens cùng mount_type + phụ kiện Universal
+    - Lens -> Gợi ý Body/Combo cùng mount_type
     """
     p_type = product.get("product_type")
     mount = product.get("mount_type", "")
@@ -234,7 +297,7 @@ def get_compatible_products(product: dict[str, Any], limit: int = 4) -> list[dic
         return fetch_all(
             """
             SELECT p.id, p.name, p.price, p.condition, p.mount_type, p.stock, p.image_filename,
-                   p.product_type, b.name AS brand_name
+                   p.product_type, p.is_contact_only, b.name AS brand_name
             FROM products p
             JOIN brands b ON b.id = p.brand_id
             WHERE p.is_active = TRUE AND p.id <> %s
@@ -249,7 +312,7 @@ def get_compatible_products(product: dict[str, Any], limit: int = 4) -> list[dic
         return fetch_all(
             """
             SELECT p.id, p.name, p.price, p.condition, p.mount_type, p.stock, p.image_filename,
-                   p.product_type, b.name AS brand_name
+                   p.product_type, p.is_contact_only, b.name AS brand_name
             FROM products p
             JOIN brands b ON b.id = p.brand_id
             WHERE p.is_active = TRUE AND p.id <> %s
@@ -290,8 +353,7 @@ def get_compare_products(product_ids: list[int]) -> dict[str, Any]:
 
     spec_keys: list[str] = []
     for item in ordered:
-        if isinstance(item.get("specs"), str):
-            item["specs"] = json.loads(item["specs"] or "{}")
+        _hydrate_product(item)
         for k in (item.get("specs") or {}).keys():
             if k not in spec_keys:
                 spec_keys.append(k)

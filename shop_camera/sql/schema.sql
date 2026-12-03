@@ -35,14 +35,19 @@ CREATE TABLE IF NOT EXISTS products (
     slug VARCHAR(220) UNIQUE NOT NULL,
     brand_id INTEGER NOT NULL REFERENCES brands(id) ON DELETE RESTRICT,
     category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE RESTRICT,
-    product_type VARCHAR(20) NOT NULL CHECK (product_type IN ('body', 'lens', 'combo', 'accessory')),
+    product_type VARCHAR(20) NOT NULL,
     condition VARCHAR(10) NOT NULL CHECK (condition IN ('new', 'used')),
     condition_percent INTEGER NOT NULL DEFAULT 100 CHECK (condition_percent BETWEEN 50 AND 100),
     mount_type VARCHAR(40) NOT NULL DEFAULT 'Universal',
-    price INTEGER NOT NULL CHECK (price >= 10000),
+    price INTEGER NOT NULL CHECK (price >= 0),
     original_price INTEGER CHECK (original_price IS NULL OR original_price >= price),
     stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
     warranty_months INTEGER NOT NULL DEFAULT 12 CHECK (warranty_months >= 0),
+    is_contact_only BOOLEAN NOT NULL DEFAULT FALSE,
+    origin_type VARCHAR(24) NOT NULL DEFAULT 'official_new',
+    test_days INTEGER NOT NULL DEFAULT 15 CHECK (test_days >= 0),
+    highlights_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+    gifts_json JSONB NOT NULL DEFAULT '[]'::jsonb,
     specs JSONB NOT NULL DEFAULT '{}'::jsonb,
     description TEXT DEFAULT '',
     image_filename VARCHAR(255) DEFAULT '',
@@ -50,8 +55,42 @@ CREATE TABLE IF NOT EXISTS products (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Nâng cấp idempotent cho CSDL v1 đang chạy sẵn (an toàn khi chạy nhiều lần)
+ALTER TABLE products ADD COLUMN IF NOT EXISTS is_contact_only BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS origin_type VARCHAR(24) NOT NULL DEFAULT 'official_new';
+ALTER TABLE products ADD COLUMN IF NOT EXISTS test_days INTEGER NOT NULL DEFAULT 15;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS highlights_json JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE products ADD COLUMN IF NOT EXISTS gifts_json JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE products DROP CONSTRAINT IF EXISTS products_price_check;
+ALTER TABLE products ADD CONSTRAINT products_price_check CHECK (price >= 0);
+ALTER TABLE products DROP CONSTRAINT IF EXISTS products_product_type_check;
+ALTER TABLE products ADD CONSTRAINT products_product_type_check
+    CHECK (product_type IN ('body', 'lens', 'combo', 'accessory', 'drone', 'action_cam', 'gimbal', 'skin'));
+ALTER TABLE products DROP CONSTRAINT IF EXISTS products_origin_type_check;
+ALTER TABLE products ADD CONSTRAINT products_origin_type_check
+    CHECK (origin_type IN ('official_new', 'imported_new', 'used'));
+
 CREATE INDEX IF NOT EXISTS idx_products_filter
     ON products (product_type, condition, mount_type, brand_id, category_id, is_active);
+
+CREATE TABLE IF NOT EXISTS product_variants (
+    id SERIAL PRIMARY KEY,
+    product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    sku VARCHAR(60) UNIQUE NOT NULL,
+    variant_label VARCHAR(120) NOT NULL,
+    mount_code VARCHAR(40) NOT NULL DEFAULT '',
+    price INTEGER NOT NULL CHECK (price >= 0),
+    original_price INTEGER CHECK (original_price IS NULL OR original_price >= price),
+    stock INTEGER NOT NULL DEFAULT 0 CHECK (stock >= 0),
+    is_default BOOLEAN NOT NULL DEFAULT FALSE,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_product_variants_product
+    ON product_variants (product_id, is_active);
+CREATE INDEX IF NOT EXISTS idx_product_variants_mount
+    ON product_variants (mount_code);
 
 CREATE TABLE IF NOT EXISTS product_images (
     id SERIAL PRIMARY KEY,
@@ -99,13 +138,20 @@ CREATE TABLE IF NOT EXISTS order_items (
     id SERIAL PRIMARY KEY,
     order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
     product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
+    variant_id INTEGER REFERENCES product_variants(id) ON DELETE SET NULL,
     unit_id INTEGER REFERENCES product_units(id) ON DELETE SET NULL,
     product_name_snapshot VARCHAR(200) NOT NULL,
+    variant_label_snapshot VARCHAR(120) NOT NULL DEFAULT '',
+    gifts_snapshot JSONB NOT NULL DEFAULT '[]'::jsonb,
     serial_snapshot VARCHAR(80) DEFAULT '',
     unit_price INTEGER NOT NULL CHECK (unit_price >= 0),
     quantity INTEGER NOT NULL CHECK (quantity > 0),
     warranty_months INTEGER NOT NULL DEFAULT 12
 );
+
+ALTER TABLE order_items ADD COLUMN IF NOT EXISTS variant_id INTEGER REFERENCES product_variants(id) ON DELETE SET NULL;
+ALTER TABLE order_items ADD COLUMN IF NOT EXISTS variant_label_snapshot VARCHAR(120) NOT NULL DEFAULT '';
+ALTER TABLE order_items ADD COLUMN IF NOT EXISTS gifts_snapshot JSONB NOT NULL DEFAULT '[]'::jsonb;
 
 CREATE TABLE IF NOT EXISTS order_status_history (
     id SERIAL PRIMARY KEY,
@@ -134,3 +180,38 @@ CREATE TABLE IF NOT EXISTS warranties (
 
 CREATE INDEX IF NOT EXISTS idx_warranties_lookup
     ON warranties (serial_number, customer_phone);
+
+CREATE TABLE IF NOT EXISTS product_reviews (
+    id SERIAL PRIMARY KEY,
+    product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    reviewer_name VARCHAR(100) NOT NULL,
+    rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
+    comment TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_product_reviews_product
+    ON product_reviews (product_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS warranty_service_tickets (
+    id SERIAL PRIMARY KEY,
+    ticket_code VARCHAR(40) UNIQUE NOT NULL,
+    serial_number VARCHAR(80) DEFAULT '',
+    customer_name VARCHAR(100) NOT NULL,
+    customer_phone VARCHAR(15) NOT NULL,
+    device_name VARCHAR(200) NOT NULL,
+    service_type VARCHAR(40) NOT NULL DEFAULT 'cleaning_calibration'
+        CHECK (service_type IN ('warranty_swap', 'manufacturer_warranty', 'cleaning_calibration', 'paid_repair')),
+    shutter_count INTEGER CHECK (shutter_count IS NULL OR shutter_count >= 0),
+    received_accessories VARCHAR(255) DEFAULT '',
+    issue_description TEXT NOT NULL,
+    estimated_cost INTEGER NOT NULL DEFAULT 0 CHECK (estimated_cost >= 0),
+    status VARCHAR(30) NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'inspecting', 'repairing', 'ready_for_pickup', 'completed', 'rejected')),
+    admin_note TEXT DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_service_tickets_lookup
+    ON warranty_service_tickets (serial_number, customer_phone, status);

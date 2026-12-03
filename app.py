@@ -10,9 +10,9 @@ app = create_app()
 
 
 def ensure_initialized() -> None:
-    """Khởi tạo schema & dữ liệu mẫu an toàn khi chạy ứng dụng lần đầu."""
+    """Khởi tạo/nâng cấp schema & dữ liệu mẫu an toàn khi chạy ứng dụng."""
     with app.app_context():
-        exists = fetch_one("SELECT to_regclass('public.products') AS tbl")
+        exists = fetch_one("SELECT to_regclass('public.warranty_service_tickets') AS tbl")
         if exists and exists.get("tbl"):
             return
         init_schema()

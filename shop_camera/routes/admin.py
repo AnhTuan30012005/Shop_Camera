@@ -10,10 +10,12 @@ from shop_camera.forms import (
     CategoryForm,
     ProductForm,
     ProductUnitForm,
+    ProductVariantForm,
 )
 from shop_camera.services.admin import (
     AdminBusinessError,
     add_product_unit,
+    add_product_variant,
     create_brand,
     create_category,
     create_product,
@@ -33,9 +35,16 @@ from shop_camera.services.catalog import (
 )
 from shop_camera.services.orders import (
     OrderError,
+    assign_order_item_serial,
     get_order_detail,
     list_orders,
     transition_order_status,
+)
+from shop_camera.services.warranty import (
+    TICKET_STATUS_LABELS,
+    ServiceTicketError,
+    list_service_tickets,
+    update_service_ticket,
 )
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
@@ -157,11 +166,15 @@ def add_product():
                     "product_type": form.product_type.data,
                     "condition": form.condition.data,
                     "condition_percent": form.condition_percent.data,
+                    "origin_type": form.origin_type.data,
+                    "test_days": form.test_days.data,
                     "mount_type": form.mount_type.data,
                     "price": form.price.data,
                     "original_price": form.original_price.data,
+                    "is_contact_only": form.is_contact_only.data,
                     "stock": form.stock.data,
                     "warranty_months": form.warranty_months.data,
+                    "gifts_json": form.gifts_json.data,
                     "specs": form.specs_json.data,
                     "description": form.description.data or "",
                     "image_filename": image_filename,
@@ -192,9 +205,11 @@ def edit_product(product_id: int):
     form = ProductForm(data=product)
     _populate_product_choices(form)
     unit_form = ProductUnitForm()
+    variant_form = ProductVariantForm()
 
     if request.method == "GET":
         form.specs_json.data = json.dumps(product.get("specs") or {}, ensure_ascii=False, indent=2)
+        form.gifts_json.data = json.dumps(product.get("gifts_json") or [], ensure_ascii=False, indent=2)
 
     if form.validate_on_submit():
         try:
@@ -209,11 +224,15 @@ def edit_product(product_id: int):
                     "product_type": form.product_type.data,
                     "condition": form.condition.data,
                     "condition_percent": form.condition_percent.data,
+                    "origin_type": form.origin_type.data,
+                    "test_days": form.test_days.data,
                     "mount_type": form.mount_type.data,
                     "price": form.price.data,
                     "original_price": form.original_price.data,
+                    "is_contact_only": form.is_contact_only.data,
                     "stock": form.stock.data,
                     "warranty_months": form.warranty_months.data,
+                    "gifts_json": form.gifts_json.data,
                     "specs": form.specs_json.data,
                     "description": form.description.data or "",
                     "image_filename": image_filename,
@@ -228,10 +247,35 @@ def edit_product(product_id: int):
         "admin/product_form.html",
         form=form,
         unit_form=unit_form,
+        variant_form=variant_form,
         is_edit=True,
         product=product,
-        units=detail["units"],
+        units=detail.get("units", []),
+        variants=detail.get("variants", []),
     )
+
+
+@admin_bp.route("/products/<int:product_id>/variants", methods=["POST"])
+@admin_required
+def add_variant(product_id: int):
+    """Thêm biến thể Kit / Ngàm / Skin 3M cho sản phẩm (UC08)."""
+    form = ProductVariantForm()
+    if form.validate_on_submit():
+        try:
+            add_product_variant(
+                product_id=product_id,
+                sku=form.sku.data or "",
+                variant_label=form.variant_label.data or "",
+                mount_code=form.mount_code.data or "",
+                price=form.price.data or 0,
+                stock=form.stock.data or 0,
+            )
+            flash("Đã thêm biến thể mới cho sản phẩm!", "success")
+        except AdminBusinessError as exc:
+            flash(str(exc), "danger")
+    else:
+        flash("Thông tin biến thể chưa hợp lệ.", "warning")
+    return redirect(url_for("admin.edit_product", product_id=product_id))
 
 
 @admin_bp.route("/products/<int:product_id>/units", methods=["POST"])
@@ -381,3 +425,58 @@ def order_detail(order_id: int):
         warranties=detail["warranties"],
         allowed_next=detail["allowed_next"],
     )
+
+
+@admin_bp.route("/orders/<int:order_id>/assign-serial", methods=["POST"])
+@admin_required
+def assign_serial(order_id: int):
+    """Admin gán hoặc cập nhật Serial Number thực tế cho sản phẩm trong đơn (UC09)."""
+    item_id = request.form.get("item_id", type=int) or 0
+    serial_number = request.form.get("serial_number", "")
+    try:
+        sn = assign_order_item_serial(
+            order_id=order_id,
+            item_id=item_id,
+            serial_number=serial_number,
+        )
+        flash(f"Đã cập nhật Serial '{sn}' cho sản phẩm trong đơn #{order_id}.", "success")
+    except OrderError as exc:
+        flash(str(exc), "danger")
+    return redirect(url_for("admin.order_detail", order_id=order_id))
+
+
+@admin_bp.route("/tickets")
+@admin_required
+def tickets():
+    """Quản lý danh sách phiếu bảo hành / sửa chữa / vệ sinh máy ảnh RMA (UC10)."""
+    status_tab = request.args.get("status", "all").strip()
+    q = request.args.get("q", "").strip()
+    data = list_service_tickets(status_tab=status_tab, q=q)
+    return render_template(
+        "admin/tickets.html",
+        tickets=data["items"],
+        status_counts=data["status_counts"],
+        total_all=data["total_all"],
+        status_tab=status_tab,
+        q=q,
+        status_labels=TICKET_STATUS_LABELS,
+    )
+
+
+@admin_bp.route("/tickets/<int:ticket_id>", methods=["POST"])
+@admin_required
+def update_ticket(ticket_id: int):
+    """Cập nhật trạng thái, chi phí dự kiến và phụ kiện nhận của phiếu RMA (UC10)."""
+    try:
+        updated = update_service_ticket(
+            ticket_id,
+            status=request.form.get("status", "pending").strip(),
+            estimated_cost=request.form.get("estimated_cost", 0, type=int) or 0,
+            shutter_count=request.form.get("shutter_count", type=int),
+            received_accessories=request.form.get("received_accessories", ""),
+            admin_note=request.form.get("admin_note", ""),
+        )
+        flash(f"Đã cập nhật phiếu {updated['ticket_code']}.", "success")
+    except ServiceTicketError as exc:
+        flash(str(exc), "danger")
+    return redirect(url_for("admin.tickets"))
