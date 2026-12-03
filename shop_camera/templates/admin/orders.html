@@ -3,54 +3,60 @@
 {% block title %}Quản lý Đơn hàng · Shop_Camera{% endblock %}
 
 {% block content %}
-<h3 class="fw-bold mb-4">Quản lý Đơn hàng</h3>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 fw-bold mb-0"><i class="bi bi-receipt text-danger me-2"></i>Quản lý Đơn hàng ({{ total_all }})</h1>
+    <div class="small text-muted">
+        Đang hiển thị: <strong class="tabular-nums">{{ filtered_count }}</strong> đơn · Giá trị <strong class="retail-price">{{ filtered_value | vnd }}</strong>
+    </div>
+</div>
 
-<div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-white pt-3 pb-0 border-0 d-flex flex-wrap justify-content-between gap-2">
-        <ul class="nav nav-tabs card-header-tabs">
-            <li class="nav-item"><a class="nav-link {% if status_tab == 'all' %}active fw-bold{% endif %}" href="{{ url_for('admin.orders', status='all', q=q) }}">Tất cả ({{ total_all }})</a></li>
-            {% for st in ['Chờ xác nhận', 'Đã giữ máy', 'Đang giao', 'Hoàn tất', 'Đã huỷ'] %}
-            <li class="nav-item"><a class="nav-link {% if status_tab == st %}active fw-bold{% endif %}" href="{{ url_for('admin.orders', status=st, q=q) }}">{{ st }} ({{ status_counts.get(st, 0) }})</a></li>
+<div class="sc-card p-3 mb-3">
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <a href="{{ url_for('admin.orders', q=q) }}" class="category-pill {% if not status_tab %}active{% endif %}">Tất cả ({{ total_all }})</a>
+        {% for st in ['Chờ xác nhận', 'Đã xác nhận', 'Đang giao hàng', 'Hoàn tất', 'Đã hủy'] %}
+        <a href="{{ url_for('admin.orders', status=st, q=q) }}" class="category-pill {% if status_tab == st %}active{% endif %}">
+            {{ st }} ({{ status_counts.get(st, 0) }})
+        </a>
+        {% endfor %}
+    </div>
+    <form method="GET" class="d-flex gap-2">
+        {% if status_tab %}<input type="hidden" name="status" value="{{ status_tab }}">{% endif %}
+        <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Tìm mã đơn, tên khách, SĐT...">
+        <button type="submit" class="btn btn-zinc btn-sm px-3">Tìm</button>
+    </form>
+</div>
+
+<div class="table-scroll-region" role="region" tabindex="0" aria-label="Danh sách đơn hàng">
+    <table class="table table-hover align-middle small">
+        <thead class="table-light">
+            <tr>
+                <th>Mã đơn</th>
+                <th>Khách hàng</th>
+                <th>Nhận hàng</th>
+                <th class="text-end">Tổng tiền</th>
+                <th>Trạng thái</th>
+                <th class="text-end">Chi tiết</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for o in orders %}
+            <tr>
+                <td><code class="fw-bold">{{ o.order_code }}</code></td>
+                <td>
+                    <div class="fw-semibold">{{ o.customer_name }}</div>
+                    <div class="text-muted">{{ o.phone }}</div>
+                </td>
+                <td>{{ 'Nhận tại shop' if o.delivery_method == 'pickup' else 'Giao tận nơi' }}</td>
+                <td class="text-end retail-price">{{ o.total_amount | vnd }}</td>
+                <td><span class="sc-badge sc-badge-blue">{{ o.status }}</span></td>
+                <td class="text-end">
+                    <a href="{{ url_for('admin.order_detail', order_id=o.id) }}" class="btn btn-outline-primary btn-sm">Xử lý / Gán Serial</a>
+                </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="text-center text-muted py-4">Không có đơn hàng nào khớp bộ lọc.</td></tr>
             {% endfor %}
-        </ul>
-        <form method="GET" class="d-flex gap-1 mb-2">
-            <input type="hidden" name="status" value="{{ status_tab }}">
-            <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Mã đơn, tên, SĐT...">
-            <button type="submit" class="btn btn-sm btn-secondary">Tìm</button>
-        </form>
-    </div>
-
-    <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>Mã đơn</th>
-                    <th>Khách hàng</th>
-                    <th>Hình thức</th>
-                    <th class="text-end">Tổng tiền</th>
-                    <th class="text-center">Trạng thái</th>
-                    <th class="text-end">Xử lý</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for o in orders %}
-                <tr>
-                    <td class="fw-bold text-primary">{{ o.order_code }}</td>
-                    <td>{{ o.customer_name }} <small class="text-muted">({{ o.phone }})</small></td>
-                    <td>{{ 'Test tại shop' if o.delivery_method == 'pickup' else 'Giao tận nơi' }}</td>
-                    <td class="text-end fw-bold text-danger">{{ o.total_amount | vnd }}</td>
-                    <td class="text-center"><span class="badge bg-secondary">{{ o.status }}</span></td>
-                    <td class="text-end"><a href="{{ url_for('admin.order_detail', order_id=o.id) }}" class="btn btn-sm btn-outline-primary">Chi tiết</a></td>
-                </tr>
-                {% else %}
-                <tr><td colspan="6" class="text-center py-4 text-muted">Không có đơn hàng nào.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
-    <div class="card-footer bg-light d-flex justify-content-between small">
-        <span>Tổng đơn lọc được: <strong>{{ filtered_count }}</strong></span>
-        <span>Tổng giá trị: <strong class="text-danger">{{ filtered_value | vnd }}</strong></span>
-    </div>
+        </tbody>
+    </table>
 </div>
 {% endblock %}

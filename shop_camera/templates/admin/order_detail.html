@@ -3,100 +3,124 @@
 {% block title %}Đơn hàng {{ order.order_code }} · Shop_Camera{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
-        <h3 class="fw-bold mb-1">Đơn hàng {{ order.order_code }} <span class="badge bg-primary fs-6">{{ order.status }}</span></h3>
-        <small class="text-muted">Khách: {{ order.customer_name }} ({{ order.phone }}) · {{ order.shipping_address }}</small>
+        <h1 class="h4 fw-bold mb-1">Chi tiết đơn hàng <code>{{ order.order_code }}</code></h1>
+        <span class="sc-badge sc-badge-blue">{{ order.status }}</span>
     </div>
-    <a href="{{ url_for('admin.orders') }}" class="btn btn-outline-secondary btn-sm">← Danh sách đơn</a>
+    <a href="{{ url_for('admin.orders') }}" class="btn btn-outline-secondary btn-sm">Quay lại danh sách</a>
 </div>
 
 <div class="row g-4">
     <div class="col-lg-8">
-        <div class="card border-0 shadow-sm p-3 mb-4">
-            <h6 class="fw-bold mb-3">Thiết bị trong đơn</h6>
-            <table class="table align-middle mb-0">
-                <thead class="table-light">
-                    <tr><th>Sản phẩm</th><th>Serial đã gán</th><th class="text-end">Đơn giá</th><th class="text-center">SL</th><th class="text-end">Thành tiền</th></tr>
-                </thead>
-                <tbody>
-                    {% for item in items %}
-                    <tr>
-                        <td>
-                            <div class="fw-semibold">{{ item.product_name_snapshot }}</div>
-                            {% if item.variant_label_snapshot %}
-                            <small class="text-muted">{{ item.variant_label_snapshot }}</small>
-                            {% endif %}
-                        </td>
-                        <td>
-                            <form method="POST" action="{{ url_for('admin.assign_serial', order_id=order.id) }}" class="d-flex gap-1 align-items-center">
-                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                <input type="hidden" name="item_id" value="{{ item.id }}">
-                                <input type="text" name="serial_number" value="{{ item.serial_snapshot }}" class="form-control form-control-sm font-monospace" style="min-width: 145px;" placeholder="Nhập Serial">
-                                <button type="submit" class="btn btn-outline-primary btn-sm">Gán</button>
-                            </form>
-                        </td>
-                        <td class="text-end">{{ item.unit_price | vnd }}</td>
-                        <td class="text-center">{{ item.quantity }}</td>
-                        <td class="text-end fw-bold text-danger">{{ (item.unit_price * item.quantity) | vnd }}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-                <tfoot class="table-light">
-                    <tr><td colspan="4" class="text-end fw-bold">Tổng thanh toán:</td><td class="text-end fw-bold text-danger fs-5">{{ order.total_amount | vnd }}</td></tr>
-                </tfoot>
-            </table>
+        <div class="sc-card p-3 mb-4">
+            <h2 class="h6 fw-bold mb-3">Sản phẩm &amp; Cấp phát Serial Number</h2>
+            <div class="table-scroll-region" role="region" tabindex="0" aria-label="Danh sách sản phẩm và gán serial đơn hàng">
+                <table class="table align-middle small">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Sản phẩm</th>
+                            <th>Serial xuất kho (UC09)</th>
+                            <th class="text-end">Đơn giá</th>
+                            <th class="text-center">SL</th>
+                            <th class="text-end">Thành tiền</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in items %}
+                        <tr>
+                            <td>
+                                <div class="fw-semibold">{{ item.product_name_snapshot }}</div>
+                                {% if item.get('variant_label_snapshot') %}
+                                <small class="text-muted">Phiên bản: {{ item.variant_label_snapshot }}</small>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <form method="POST" action="{{ url_for('admin.assign_serial', order_id=order.id) }}" class="d-flex gap-1 align-items-center">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="item_id" value="{{ item.id }}">
+                                    <input type="text" name="serial_number" value="{{ item.serial_snapshot or '' }}"
+                                           class="form-control form-control-sm" style="min-width: 150px;"
+                                           placeholder="VD: SN-A7M4-1002">
+                                    <button type="submit" class="btn btn-outline-dark btn-sm text-nowrap">Gán</button>
+                                </form>
+                            </td>
+                            <td class="text-end tabular-nums">{{ item.unit_price | vnd }}</td>
+                            <td class="text-center tabular-nums">{{ item.quantity }}</td>
+                            <td class="text-end retail-price">{{ (item.unit_price * item.quantity) | vnd }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
         </div>
 
-        {% if warranties %}
-        <div class="card border-0 shadow-sm p-3">
-            <h6 class="fw-bold text-success mb-2">Phiếu bảo hành đã kích hoạt tự động</h6>
-            {% for w in warranties %}
-            <div class="small border-bottom py-1">
-                <code>{{ w.warranty_code }}</code> · Serial: <code>{{ w.serial_number }}</code> · Hạn tới <strong>{{ w.end_date }}</strong> ({{ w.status }})
+        <div class="sc-card p-3">
+            <h2 class="h6 fw-bold mb-3">Bảo hành đã kích hoạt ({{ warranties|length }})</h2>
+            {% if warranties %}
+            <div class="table-scroll-region" role="region" tabindex="0" aria-label="Phiếu bảo hành của đơn hàng">
+                <table class="table table-sm align-middle small">
+                    <thead class="table-light">
+                        <tr><th>Mã BH / Serial</th><th>Khách hàng</th><th>Hết hạn</th><th>Trạng thái</th></tr>
+                    </thead>
+                    <tbody>
+                        {% for w in warranties %}
+                        <tr>
+                            <td><code>{{ w.warranty_code }}</code><div class="text-muted">{{ w.serial_number }}</div></td>
+                            <td>{{ w.customer_name }}</td>
+                            <td class="tabular-nums">{{ w.end_date }}</td>
+                            <td><span class="sc-badge sc-badge-green">{{ w.status }}</span></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </div>
-            {% endfor %}
+            {% else %}
+            <p class="small text-muted mb-0">Phiếu bảo hành tự động kích hoạt khi đơn chuyển sang trạng thái Hoàn tất.</p>
+            {% endif %}
         </div>
-        {% endif %}
     </div>
 
     <div class="col-lg-4">
-        <div class="card border-0 shadow-sm p-3 mb-3">
-            <h6 class="fw-bold mb-3">Cập nhật Máy trạng thái</h6>
-            {% if allowed_next %}
-            <form method="POST">
-                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <div class="mb-3">
-                    <label class="form-label small fw-bold">Chuyển sang trạng thái mới</label>
-                    <select name="new_status" class="form-select" required>
-                        {% for nxt in allowed_next %}
-                        <option value="{{ nxt }}">{{ nxt }}</option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label small fw-bold">Ghi chú xử lý</label>
-                    <textarea name="note" class="form-control" rows="2" placeholder="VD: Đã test cảm biến, đóng gói gửi GHTK..."></textarea>
-                </div>
-                <div class="alert alert-info py-2 small">
-                    • Chọn <strong>Hoàn tất</strong> → Tự động kích hoạt phiếu bảo hành điện tử.<br>
-                    • Chọn <strong>Đã huỷ</strong> → Hoàn trả tồn kho & mở khóa Serial.
-                </div>
-                <button type="submit" class="btn btn-primary w-100 fw-bold">Cập nhật trạng thái</button>
-            </form>
-            {% else %}
-            <div class="alert alert-secondary mb-0">Đơn hàng đã ở trạng thái cuối (<strong>{{ order.status }}</strong>), không thể chuyển tiếp.</div>
-            {% endif %}
+        <div class="sc-card p-3 mb-4">
+            <h2 class="h6 fw-bold mb-2">Thông tin Khách hàng</h2>
+            <div class="small d-grid gap-1">
+                <div><strong>Khách hàng:</strong> {{ order.customer_name }}</div>
+                <div><strong>Điện thoại:</strong> {{ order.phone }}</div>
+                <div><strong>Email:</strong> {{ order.email or '—' }}</div>
+                <div><strong>Nhận hàng:</strong> {{ order.delivery_method }}</div>
+                <div><strong>Địa chỉ:</strong> {{ order.shipping_address }}</div>
+                <div><strong>Thanh toán:</strong> {{ order.payment_method }}</div>
+                <div><strong>Tổng tiền:</strong> <span class="retail-price">{{ order.total_amount | vnd }}</span></div>
+            </div>
         </div>
 
-        <div class="card border-0 shadow-sm p-3">
-            <h6 class="fw-bold mb-2">Lịch sử trạng thái</h6>
-            {% for h in history %}
-            <div class="border-bottom py-2 small">
-                <strong>{{ h.status }}</strong> <span class="text-muted">({{ h.changed_by }})</span>
-                <div class="text-muted">{{ h.note }}</div>
-            </div>
-            {% endfor %}
+        {% if allowed_next %}
+        <div class="sc-card p-3 mb-4">
+            <h2 class="h6 fw-bold mb-2">Cập nhật Trạng thái Đơn</h2>
+            <form method="POST" class="d-grid gap-2">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select name="new_status" class="form-select form-select-sm">
+                    {% for st in allowed_next %}
+                    <option value="{{ st }}">{{ st }}</option>
+                    {% endfor %}
+                </select>
+                <input type="text" name="note" class="form-control form-control-sm" placeholder="Ghi chú chuyển trạng thái...">
+                <button type="submit" class="btn btn-retail btn-sm">Cập nhật trạng thái</button>
+            </form>
+        </div>
+        {% endif %}
+
+        <div class="sc-card p-3">
+            <h2 class="h6 fw-bold mb-2">Lịch sử Trạng thái</h2>
+            <ul class="list-unstyled small mb-0 d-grid gap-2">
+                {% for h in history %}
+                <li class="border-start border-2 border-danger ps-2">
+                    <div class="fw-semibold">{{ h.status }}</div>
+                    <div class="text-muted">{{ h.note or 'Cập nhật hệ thống' }} · {{ h.changed_by }}</div>
+                </li>
+                {% endfor %}
+            </ul>
         </div>
     </div>
 </div>

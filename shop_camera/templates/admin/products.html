@@ -1,84 +1,100 @@
 {% extends "admin_base.html" %}
 
-{% block title %}Quản lý Thiết bị · Shop_Camera{% endblock %}
+{% block title %}Quản lý Sản phẩm · Shop_Camera{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h3 class="fw-bold mb-0">Quản lý Máy ảnh, Ống kính & Phụ kiện</h3>
-    <a href="{{ url_for('admin.add_product') }}" class="btn btn-primary">+ Thêm thiết bị mới</a>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h4 fw-bold mb-0"><i class="bi bi-box-seam text-danger me-2"></i>Quản lý Sản phẩm ({{ pagination.total }})</h1>
+    <a href="{{ url_for('admin.add_product') }}" class="btn btn-retail btn-sm">
+        <i class="bi bi-plus-circle me-1"></i>Thêm sản phẩm mới
+    </a>
 </div>
 
-<div class="card border-0 shadow-sm p-3 mb-4">
-    <form method="GET" class="row g-2 align-items-center">
-        <div class="col-md-3">
-            <input type="text" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="Tìm tên, SKU...">
+<div class="sc-card p-3 mb-3">
+    <form method="GET" class="row g-2 align-items-end">
+        <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">Tìm tên / SKU</label>
+            <input type="search" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="Sony, Canon, SKU...">
         </div>
-        <div class="col-md-2">
+        <div class="col-md-3">
+            <label class="form-label small fw-semibold mb-1">Thương hiệu</label>
             <select name="brand" class="form-select form-select-sm">
                 <option value="">Tất cả hãng</option>
-                {% for b in brands %}<option value="{{ b.slug }}" {% if filters.brand == b.slug %}selected{% endif %}>{{ b.name }}</option>{% endfor %}
-            </select>
-        </div>
-        <div class="col-md-2">
-            <select name="condition" class="form-select form-select-sm">
-                <option value="">Mới & Cũ</option>
-                <option value="new" {% if filters.condition == 'new' %}selected{% endif %}>Hàng mới</option>
-                <option value="used" {% if filters.condition == 'used' %}selected{% endif %}>Hàng cũ</option>
+                {% for b in brands %}
+                <option value="{{ b.slug }}" {% if filters.brand == b.slug %}selected{% endif %}>{{ b.name }}</option>
+                {% endfor %}
             </select>
         </div>
         <div class="col-md-3">
-            <select name="stock_filter" class="form-select form-select-sm">
-                <option value="all" {% if filters.stock_filter == 'all' %}selected{% endif %}>Tất cả tồn kho</option>
-                <option value="low_stock" {% if filters.stock_filter == 'low_stock' %}selected{% endif %}>Sắp hết (1-2)</option>
-                <option value="out_of_stock" {% if filters.stock_filter == 'out_of_stock' %}selected{% endif %}>Hết hàng (0)</option>
+            <label class="form-label small fw-semibold mb-1">Danh mục</label>
+            <select name="category" class="form-select form-select-sm">
+                <option value="">Tất cả danh mục</option>
+                {% for c in categories %}
+                <option value="{{ c.slug }}" {% if filters.category == c.slug %}selected{% endif %}>{{ c.name }}</option>
+                {% endfor %}
             </select>
         </div>
-        <div class="col-md-2 d-flex gap-1">
-            <button type="submit" class="btn btn-secondary btn-sm flex-grow-1">Lọc</button>
-            <a href="{{ url_for('admin.products') }}" class="btn btn-outline-secondary btn-sm">Reset</a>
+        <div class="col-md-2 d-grid">
+            <button type="submit" class="btn btn-zinc btn-sm">Lọc kho</button>
         </div>
     </form>
 </div>
 
-<div class="card border-0 shadow-sm">
-    <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th>SKU</th>
-                    <th>Thiết bị</th>
-                    <th>Hãng / Ngàm</th>
-                    <th>Tình trạng</th>
-                    <th class="text-end">Giá bán</th>
-                    <th class="text-center">Kho</th>
-                    <th class="text-end">Thao tác</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for p in products %}
-                <tr class="{% if p.stock == 0 %}table-danger bg-opacity-25{% endif %}">
-                    <td><code>{{ p.sku }}</code></td>
-                    <td class="fw-bold">{{ p.name }}</td>
-                    <td>{{ p.brand_name }} · <span class="badge bg-dark">{{ p.mount_type }}</span></td>
-                    <td>
-                        {% if p.condition == 'new' %}<span class="badge bg-success">Mới 100%</span>
-                        {% else %}<span class="badge bg-warning text-dark">Cũ {{ p.condition_percent }}%</span>{% endif %}
-                    </td>
-                    <td class="text-end fw-bold text-danger">{{ p.price | vnd }}</td>
-                    <td class="text-center fw-bold">{{ p.stock }}</td>
-                    <td class="text-end">
-                        <a href="{{ url_for('admin.edit_product', product_id=p.id) }}" class="btn btn-sm btn-outline-primary">Sửa / Serial</a>
-                        <form method="POST" action="{{ url_for('admin.remove_product', product_id=p.id) }}" class="d-inline" onsubmit="return confirm('Xóa sản phẩm này?');">
-                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
-                        </form>
-                    </td>
-                </tr>
-                {% else %}
-                <tr><td colspan="7" class="text-center py-4 text-muted">Không có sản phẩm nào.</td></tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
+<div class="table-scroll-region" role="region" tabindex="0" aria-label="Bảng sản phẩm quản trị">
+    <table class="table table-hover align-middle small">
+        <thead class="table-light">
+            <tr>
+                <th>SKU</th>
+                <th>Sản phẩm</th>
+                <th>Ngàm / Nguồn</th>
+                <th class="text-end">Giá bán</th>
+                <th class="text-center">Tồn kho</th>
+                <th class="text-end">Thao tác</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for p in products %}
+            <tr>
+                <td><code>{{ p.sku }}</code></td>
+                <td>
+                    <div class="fw-bold">{{ p.name }}</div>
+                    <div class="text-muted">{{ p.brand_name }} · {{ p.category_name }}</div>
+                </td>
+                <td>
+                    <span class="sc-badge sc-badge-dark">{{ p.mount_type }}</span>
+                    <span class="sc-badge sc-badge-muted">{{ p.condition }}</span>
+                </td>
+                <td class="text-end retail-price">
+                    {{ 'Liên hệ' if p.get('is_contact_only') or p.price == 0 else (p.price | vnd) }}
+                </td>
+                <td class="text-center tabular-nums">
+                    <span class="sc-badge {% if p.stock <= 2 %}sc-badge-red{% else %}sc-badge-green{% endif %}">{{ p.stock }}</span>
+                </td>
+                <td class="text-end text-nowrap">
+                    <a href="{{ url_for('admin.edit_product', product_id=p.id) }}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-pencil"></i> Sửa
+                    </a>
+                    <form method="POST" action="{{ url_for('admin.remove_product', product_id=p.id) }}" class="d-inline"
+                          onsubmit="return confirm('Xác nhận ẩn/xóa sản phẩm {{ p.sku }}?');">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <button type="submit" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash"></i></button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
 </div>
+
+{% if pagination.total_pages > 1 %}
+<nav class="mt-3 d-flex justify-content-center" aria-label="Phân trang kho sản phẩm">
+    <ul class="pagination pagination-sm mb-0">
+        {% for pg in range(1, pagination.total_pages + 1) %}
+        <li class="page-item {% if pg == pagination.page %}active{% endif %}">
+            <a class="page-link" href="{{ url_for('admin.products', page=pg, q=filters.q, brand=filters.brand, category=filters.category) }}">{{ pg }}</a>
+        </li>
+        {% endfor %}
+    </ul>
+</nav>
+{% endif %}
 {% endblock %}
