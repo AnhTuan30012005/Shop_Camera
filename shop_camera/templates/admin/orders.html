@@ -12,7 +12,7 @@
 
 <div class="sc-card p-3 mb-3">
     <div class="d-flex flex-wrap gap-2 mb-3">
-        <a href="{{ url_for('admin.orders', q=q) }}" class="category-pill {% if not status_tab %}active{% endif %}">Tất cả ({{ total_all }})</a>
+        <a href="{{ url_for('admin.orders', q=q) }}" class="category-pill {% if not status_tab or status_tab == 'all' %}active{% endif %}">Tất cả ({{ total_all }})</a>
         {% for st in ['Chờ xác nhận', 'Đã xác nhận', 'Đang giao hàng', 'Hoàn tất', 'Đã hủy'] %}
         <a href="{{ url_for('admin.orders', status=st, q=q) }}" class="category-pill {% if status_tab == st %}active{% endif %}">
             {{ st }} ({{ status_counts.get(st, 0) }})
@@ -20,9 +20,11 @@
         {% endfor %}
     </div>
     <form method="GET" class="d-flex gap-2">
-        {% if status_tab %}<input type="hidden" name="status" value="{{ status_tab }}">{% endif %}
-        <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Tìm mã đơn, tên khách, SĐT...">
-        <button type="submit" class="btn btn-zinc btn-sm px-3">Tìm</button>
+        {% if status_tab and status_tab != 'all' %}<input type="hidden" name="status" value="{{ status_tab }}">{% endif %}
+        <input type="search" name="q" value="{{ q }}" class="form-control touch-input" placeholder="Tìm mã đơn, tên khách, SĐT...">
+        <button type="submit" class="btn btn-zinc touch-btn px-3 text-nowrap flex-shrink-0">
+            <i class="bi bi-search me-1"></i>Tìm
+        </button>
     </form>
 </div>
 

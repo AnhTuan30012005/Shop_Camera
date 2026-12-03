@@ -395,12 +395,24 @@ body {
 .category-expand-btn {
     min-height: 40px;
     border-radius: 999px;
-    padding: 0.4rem 0.85rem;
+    padding: 0.4rem 0.9rem;
     font-size: var(--text-sm);
     font-weight: 600;
+    background: var(--card);
+    color: var(--foreground);
+    border: 1px solid var(--input);
+    box-shadow: var(--shadow-xs);
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
+    transition: border-color 0.14s ease, color 0.14s ease;
+}
+
+.category-expand-btn:hover,
+.category-expand-btn[aria-expanded="true"] {
+    border-color: var(--retail-red);
+    color: var(--retail-red);
+    background: var(--retail-red-soft);
 }
 
 .category-quick-strip {

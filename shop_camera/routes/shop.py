@@ -15,6 +15,8 @@ from shop_camera.services.catalog import (
 )
 from shop_camera.services.orders import OrderError, create_order, get_order_detail
 from shop_camera.services.warranty import (
+    SERVICE_TYPE_LABELS,
+    TICKET_STATUS_LABELS,
     ServiceTicketError,
     create_service_ticket,
     lookup_service_tickets,
@@ -338,6 +340,8 @@ def warranty_lookup():
         results=results,
         tickets=tickets,
         ticket_form=ServiceTicketForm(),
+        status_labels=TICKET_STATUS_LABELS,
+        service_labels=SERVICE_TYPE_LABELS,
     )
 
 

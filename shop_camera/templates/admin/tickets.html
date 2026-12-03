@@ -3,6 +3,7 @@
 {% block title %}Quản lý Phiếu RMA &amp; Sửa chữa · Shop_Camera{% endblock %}
 
 {% block content %}
+{% set svc_map = service_labels|default({}) %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
         <h1 class="h4 fw-bold mb-1"><i class="bi bi-tools text-danger me-2"></i>Quản lý Phiếu RMA &amp; Vệ sinh Máy ảnh ({{ total_all }})</h1>
@@ -12,7 +13,7 @@
 
 <div class="sc-card p-3 mb-3">
     <div class="d-flex flex-wrap gap-2 mb-3">
-        <a href="{{ url_for('admin.tickets', q=q) }}" class="category-pill {% if not status_tab %}active{% endif %}">Tất cả ({{ total_all }})</a>
+        <a href="{{ url_for('admin.tickets', q=q) }}" class="category-pill {% if not status_tab or status_tab == 'all' %}active{% endif %}">Tất cả ({{ total_all }})</a>
         {% for key, label in status_labels.items() %}
         <a href="{{ url_for('admin.tickets', status=key, q=q) }}" class="category-pill {% if status_tab == key %}active{% endif %}">
             {{ label }} ({{ status_counts.get(key, 0) }})
@@ -21,77 +22,88 @@
     </div>
 
     <form method="GET" class="d-flex gap-2">
-        {% if status_tab %}<input type="hidden" name="status" value="{{ status_tab }}">{% endif %}
-        <input type="search" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="Tìm mã RMA, Serial, SĐT khách hàng...">
-        <button type="submit" class="btn btn-zinc btn-sm px-3">Tìm kiếm</button>
+        {% if status_tab and status_tab != 'all' %}<input type="hidden" name="status" value="{{ status_tab }}">{% endif %}
+        <input type="search" name="q" value="{{ q }}" class="form-control touch-input" placeholder="Tìm mã RMA, Serial, SĐT khách hàng...">
+        <button type="submit" class="btn btn-zinc touch-btn px-3 text-nowrap flex-shrink-0">
+            <i class="bi bi-search me-1"></i>Tìm kiếm
+        </button>
     </form>
 </div>
 
-<div class="table-scroll-region" role="region" tabindex="0" aria-label="Danh sách phiếu kỹ thuật RMA">
-    <table class="table table-hover align-middle small">
-        <thead class="table-light">
-            <tr>
-                <th>Mã RMA</th>
-                <th>Khách hàng &amp; Thiết bị</th>
-                <th>Tình trạng &amp; Phụ kiện</th>
-                <th>Cập nhật xử lý kỹ thuật</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for t in tickets %}
-            <tr>
-                <td>
-                    <code class="fw-bold">{{ t.ticket_code }}</code>
-                    <div class="mt-1"><span class="sc-badge sc-badge-blue">{{ status_labels.get(t.status, t.status) }}</span></div>
-                </td>
-                <td>
-                    <div class="fw-bold">{{ t.customer_name }} ({{ t.customer_phone }})</div>
-                    <div>{{ t.device_name }}</div>
-                    {% if t.serial_number %}<small class="text-muted">SN: <code>{{ t.serial_number }}</code></small>{% endif %}
-                </td>
-                <td style="max-width: 260px;">
-                    <div class="fw-semibold">{{ t.service_type }}</div>
-                    <div class="text-muted">{{ t.issue_description }}</div>
-                    {% if t.received_accessories %}
-                    <small class="d-block text-dark">Phụ kiện: {{ t.received_accessories }}</small>
+{% if tickets %}
+<div class="d-grid gap-3">
+    {% for t in tickets %}
+    <article class="sc-card p-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-2 mb-3 border-bottom">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <code class="fw-bold fs-6">{{ t.ticket_code }}</code>
+                <span class="sc-badge sc-badge-blue">{{ status_labels.get(t.status, t.status) }}</span>
+                <span class="sc-badge sc-badge-muted">{{ svc_map.get(t.service_type, t.service_type) }}</span>
+            </div>
+            <div class="small text-muted">
+                <strong>{{ t.customer_name }}</strong> · {{ t.customer_phone }}
+            </div>
+        </div>
+
+        <div class="row g-3 align-items-start">
+            <div class="col-lg-4">
+                <div class="p-3 rounded-3 bg-light border h-100 small d-grid gap-1">
+                    <div class="fw-bold text-dark">{{ t.device_name }}</div>
+                    {% if t.serial_number %}
+                    <div class="text-muted">Serial: <code>{{ t.serial_number }}</code></div>
                     {% endif %}
-                </td>
-                <td>
-                    <form method="POST" action="{{ url_for('admin.update_ticket', ticket_id=t.id) }}" class="row g-1 align-items-center">
-                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <div class="col-6 col-xl-3">
-                            <select name="status" class="form-select form-select-sm" aria-label="Trạng thái">
-                                {% for k, lbl in status_labels.items() %}
-                                <option value="{{ k }}" {% if t.status == k %}selected{% endif %}>{{ lbl }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-6 col-xl-2">
-                            <input type="number" name="estimated_cost" value="{{ t.estimated_cost or 0 }}" min="0"
-                                   class="form-control form-control-sm tabular-nums" placeholder="Phí (đ)" title="Chi phí dự kiến">
-                        </div>
-                        <div class="col-6 col-xl-2">
-                            <input type="number" name="shutter_count" value="{{ t.shutter_count or '' }}" min="0"
-                                   class="form-control form-control-sm tabular-nums" placeholder="Shots" title="Số shot thực tế">
-                        </div>
-                        <div class="col-6 col-xl-2">
-                            <input type="text" name="received_accessories" value="{{ t.received_accessories or '' }}"
-                                   class="form-control form-control-sm" placeholder="Phụ kiện nhận">
-                        </div>
-                        <div class="col-9 col-xl-2">
-                            <input type="text" name="admin_note" value="{{ t.get('admin_note') or '' }}"
-                                   class="form-control form-control-sm" placeholder="Ghi chú kỹ thuật">
-                        </div>
-                        <div class="col-3 col-xl-1 d-grid">
-                            <button type="submit" class="btn btn-retail btn-sm">Lưu</button>
-                        </div>
-                    </form>
-                </td>
-            </tr>
-            {% else %}
-            <tr><td colspan="4" class="text-center text-muted py-4">Chưa có phiếu kỹ thuật RMA nào khớp điều kiện.</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
+                    <div class="text-muted mt-1">{{ t.issue_description }}</div>
+                    {% if t.received_accessories %}
+                    <div class="text-dark mt-1"><strong>Phụ kiện:</strong> {{ t.received_accessories }}</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="col-lg-8">
+                <form method="POST" action="{{ url_for('admin.update_ticket', ticket_id=t.id) }}" class="row g-2 align-items-end">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold mb-1">Trạng thái xử lý</label>
+                        <select name="status" class="form-select form-select-sm" aria-label="Trạng thái">
+                            {% for k, lbl in status_labels.items() %}
+                            <option value="{{ k }}" {% if t.status == k %}selected{% endif %}>{{ lbl }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-4">
+                        <label class="form-label small fw-semibold mb-1">Chi phí (VNĐ)</label>
+                        <input type="number" name="estimated_cost" value="{{ t.estimated_cost or 0 }}" min="0"
+                               class="form-control form-control-sm tabular-nums" placeholder="0">
+                    </div>
+                    <div class="col-6 col-md-4">
+                        <label class="form-label small fw-semibold mb-1">Shutter Count</label>
+                        <input type="number" name="shutter_count" value="{{ t.shutter_count or '' }}" min="0"
+                               class="form-control form-control-sm tabular-nums" placeholder="VD: 14200">
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label small fw-semibold mb-1">Phụ kiện nhận</label>
+                        <input type="text" name="received_accessories" value="{{ t.received_accessories or '' }}"
+                               class="form-control form-control-sm" placeholder="Thân máy + Pin...">
+                    </div>
+                    <div class="col-md-5">
+                        <label class="form-label small fw-semibold mb-1">Ghi chú kỹ thuật</label>
+                        <input type="text" name="admin_note" value="{{ t.get('admin_note') or '' }}"
+                               class="form-control form-control-sm" placeholder="Kỹ thuật viên xử lý...">
+                    </div>
+                    <div class="col-md-2 d-grid">
+                        <button type="submit" class="btn btn-retail btn-sm text-nowrap" style="min-height: 31px;">
+                            <i class="bi bi-check2 me-1"></i>Lưu
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </article>
+    {% endfor %}
 </div>
+{% else %}
+<div class="sc-card p-4 text-center text-muted small">
+    Chưa có phiếu kỹ thuật RMA nào khớp điều kiện.
+</div>
+{% endif %}
 {% endblock %}
