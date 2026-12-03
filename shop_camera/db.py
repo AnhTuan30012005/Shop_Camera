@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
+import psycopg
 from flask import Flask, current_app
 from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
@@ -23,8 +24,16 @@ def init_db_pool(app: Flask) -> None:
         max_size=5,
         timeout=25.0,
         max_idle=120.0,
+        max_lifetime=240.0,
         check=ConnectionPool.check_connection,
-        kwargs={"row_factory": dict_row, "connect_timeout": 15},
+        kwargs={
+            "row_factory": dict_row,
+            "connect_timeout": 10,
+            "keepalives": 1,
+            "keepalives_idle": 30,
+            "keepalives_interval": 10,
+            "keepalives_count": 3,
+        },
         open=True,
     )
     app.extensions["db_pool"] = pool
@@ -51,24 +60,40 @@ def get_conn():
             yield conn
             conn.commit()
         except Exception:
-            conn.rollback()
+            if not conn.closed:
+                try:
+                    conn.rollback()
+                except psycopg.Error:
+                    pass
             raise
+
+
+def _run_select(
+    sql: str,
+    params: tuple[Any, ...] | dict[str, Any],
+    *,
+    fetch_many: bool,
+) -> Any:
+    """Thực thi truy vấn đọc với 1 lần thử lại khi kết nối pool rớt bất chợt."""
+    for attempt in range(2):
+        try:
+            with get_conn() as conn:
+                with conn.cursor() as cur:
+                    cur.execute(sql, params)
+                    return list(cur.fetchall()) if fetch_many else cur.fetchone()
+        except (psycopg.OperationalError, psycopg.InterfaceError):
+            if attempt == 1:
+                raise
 
 
 def fetch_all(sql: str, params: tuple[Any, ...] | dict[str, Any] = ()) -> list[dict[str, Any]]:
     """Thực thi SELECT trả về danh sách dictionary."""
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute(sql, params)
-            return list(cur.fetchall())
+    return list(_run_select(sql, params, fetch_many=True))
 
 
 def fetch_one(sql: str, params: tuple[Any, ...] | dict[str, Any] = ()) -> dict[str, Any] | None:
     """Thực thi SELECT trả về 1 bản ghi dictionary hoặc None."""
-    with get_conn() as conn:
-        with conn.cursor() as cur:
-            cur.execute(sql, params)
-            return cur.fetchone()
+    return _run_select(sql, params, fetch_many=False)
 
 
 def execute_sql(sql: str, params: tuple[Any, ...] | dict[str, Any] = ()) -> Any:

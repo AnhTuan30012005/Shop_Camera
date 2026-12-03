@@ -49,6 +49,12 @@ def api_key_required(view):
     return wrapped
 
 
+@api_bp.route("/healthz")
+def healthz():
+    """Liveness probe nhanh cho Render (không chạm DB để tránh restart dây chuyền)."""
+    return jsonify({"status": "ok"}), 200
+
+
 @api_bp.route("/api/v1/health")
 def api_health():
     """Kiểm tra trạng thái dịch vụ và kết nối PostgreSQL."""
