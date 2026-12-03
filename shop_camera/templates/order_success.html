@@ -16,7 +16,26 @@
         <div class="col-md-4"><small class="text-muted d-block">Địa chỉ</small><span>{{ order.shipping_address }}</span></div>
     </div>
 
-    <div class="table-scroll-region mb-4" role="region" tabindex="0" aria-label="Chi tiết sản phẩm trong đơn hàng">
+    <div class="d-grid gap-2 d-md-none mb-4">
+        {% for item in items %}
+        <div class="border rounded-3 p-3 bg-light">
+            <div class="fw-semibold small mb-1">{{ item.product_name_snapshot }}</div>
+            {% if item.get('variant_label_snapshot') %}
+            <div class="small text-muted mb-1">Phiên bản: {{ item.variant_label_snapshot }}</div>
+            {% endif %}
+            <div class="d-flex justify-content-between align-items-center small">
+                <span>SL: {{ item.quantity }} · <code>{{ item.serial_snapshot or 'Đang cấp phát' }}</code></span>
+                <strong class="retail-price">{{ (item.unit_price * item.quantity) | vnd }}</strong>
+            </div>
+        </div>
+        {% endfor %}
+        <div class="border rounded-3 p-3 d-flex justify-content-between align-items-center">
+            <span class="fw-bold small">Tổng (gồm ship {{ order.shipping_fee | vnd }})</span>
+            <strong class="retail-price fs-5">{{ order.total_amount | vnd }}</strong>
+        </div>
+    </div>
+
+    <div class="table-scroll-region d-none d-md-block mb-4" role="region" tabindex="0" aria-label="Chi tiết sản phẩm trong đơn hàng">
         <table class="table align-middle small">
             <thead class="table-light">
                 <tr>
@@ -53,8 +72,8 @@
     </div>
 
     <div class="d-flex flex-wrap justify-content-center gap-2">
-        <a href="{{ url_for('shop.product_list') }}" class="btn btn-retail">Tiếp tục mua sắm</a>
-        <a href="{{ url_for('shop.warranty_lookup', q=order.order_code) }}" class="btn btn-outline-dark">Tra cứu Bảo hành</a>
+        <a href="{{ url_for('shop.product_list') }}" class="btn btn-retail touch-btn px-4">Tiếp tục mua sắm</a>
+        <a href="{{ url_for('shop.warranty_lookup', q=order.order_code) }}" class="btn btn-outline-dark touch-btn px-4">Tra cứu Bảo hành</a>
     </div>
 </div>
 {% endblock %}

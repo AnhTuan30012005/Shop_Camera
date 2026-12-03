@@ -5,30 +5,30 @@
 {% block content %}
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
-        <h1 class="h4 fw-bold mb-1"><i class="bi bi-columns-gap text-danger me-2"></i>So sánh Thông số Kỹ thuật (Tối đa 3 máy)</h1>
-        <p class="small text-muted mb-0">Đối chiếu cảm biến, ngàm ống kính, tình trạng và chính sách bao test.</p>
+        <h1 class="h4 fw-bold mb-1"><i class="bi bi-columns-gap text-danger me-2"></i>So sánh Thiết bị (Tối đa 3 máy)</h1>
+        <p class="small text-muted mb-0">Đối chiếu thông số kỹ thuật, ngàm ống kính và bảo hành.</p>
     </div>
-    <a href="{{ url_for('shop.product_list') }}" class="btn btn-outline-secondary btn-sm">Thêm máy để so sánh</a>
+    <a href="{{ url_for('shop.product_list') }}" class="btn btn-outline-secondary touch-btn">Thêm máy so sánh</a>
 </div>
 
 {% if products %}
 <div class="table-scroll-region" role="region" tabindex="0" aria-label="Bảng so sánh thông số kỹ thuật sản phẩm">
-    <table class="table table-bordered align-middle small">
+    <table class="table table-bordered align-middle small compare-table">
         <thead class="table-light">
             <tr>
-                <th style="min-width: 180px;">Thông số / Tiêu chí</th>
+                <th>Thông số</th>
                 {% for p in products %}
-                <th style="min-width: 220px;">
+                <th>
                     {% if p.image_filename %}
-                    <div class="mb-2 text-center bg-white rounded border p-2" style="height: 110px; display:flex; align-items:center; justify-content:center;">
-                        <img src="{{ product_img_url(p.image_filename) }}" alt="{{ p.name }}" style="max-height: 92px; max-width: 100%; object-fit: contain;">
+                    <div class="mb-2 text-center bg-white rounded border p-2" style="height: 100px; display:flex; align-items:center; justify-content:center;">
+                        <img src="{{ product_img_url(p.image_filename) }}" alt="{{ p.name }}" style="max-height: 84px; max-width: 100%; object-fit: contain;">
                     </div>
                     {% endif %}
                     <a href="{{ url_for('shop.product_detail', product_id=p.id) }}" class="fw-bold text-decoration-none text-dark d-block mb-1">{{ p.name }}</a>
                     <div class="retail-price mb-2">{{ 'Liên hệ' if p.get('is_contact_only') or p.price == 0 else (p.price | vnd) }}</div>
                     <form method="POST" action="{{ url_for('shop.toggle_compare', product_id=p.id) }}">
                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                        <button type="submit" class="btn btn-outline-danger btn-sm py-0 px-2">Bỏ khỏi so sánh</button>
+                        <button type="submit" class="btn btn-outline-danger btn-sm w-100" style="min-height: 36px;">Bỏ so sánh</button>
                     </form>
                 </th>
                 {% endfor %}

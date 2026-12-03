@@ -10,22 +10,22 @@
 <div class="sc-card p-3 p-lg-4 mb-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
-            <h1 class="h4 fw-bold mb-1"><i class="bi bi-patch-check-fill text-danger me-2"></i>Trung tâm Bảo hành &amp; Dịch vụ Kỹ thuật RMA</h1>
-            <p class="small text-muted mb-0">Tra cứu hạn bảo hành điện tử theo Serial / SĐT / Mã đơn hoặc đặt lịch vệ sinh cảm biến &amp; sửa chữa.</p>
+            <h1 class="h4 fw-bold mb-1"><i class="bi bi-patch-check-fill text-danger me-2"></i>Bảo hành &amp; Kỹ thuật RMA</h1>
+            <p class="small text-muted mb-0">Tra cứu theo Serial / SĐT / Mã đơn hoặc đặt lịch vệ sinh &amp; sửa chữa.</p>
         </div>
     </div>
 
-    <div class="sc-tablist mb-4" role="tablist" aria-label="Chức năng bảo hành và đặt lịch">
+    <div class="sc-tablist mb-3 mb-md-4" role="tablist" aria-label="Chức năng bảo hành và đặt lịch">
         <button class="sc-tab" type="button" role="tab" id="tab-lookup-btn"
                 aria-selected="{{ 'true' if current_tab != 'booking' else 'false' }}"
                 aria-controls="panel-lookup">
-            <i class="bi bi-search me-1"></i>Tra cứu Bảo hành &amp; Phiếu RMA
+            <i class="bi bi-search me-1"></i>Tra cứu BH &amp; RMA
         </button>
         <button class="sc-tab" type="button" role="tab" id="tab-booking-btn"
                 aria-selected="{{ 'true' if current_tab == 'booking' else 'false' }}"
                 aria-controls="panel-booking"
                 tabindex="{{ '-1' if current_tab != 'booking' else '0' }}">
-            <i class="bi bi-calendar2-plus me-1"></i>Đặt lịch Sửa chữa / Vệ sinh Máy ảnh
+            <i class="bi bi-calendar2-plus me-1"></i>Đặt lịch Sửa chữa
         </button>
     </div>
 
@@ -35,21 +35,37 @@
         <form method="GET" action="{{ url_for('shop.warranty_lookup') }}" class="row g-2 mb-4">
             <input type="hidden" name="tab" value="lookup">
             <div class="col-md-9">
-                <input type="search" name="q" value="{{ q }}" class="form-control"
-                       placeholder="Nhập Serial (VD: SN-A7M4-DEMO99), Số điện thoại (0909123456), Mã đơn hoặc Mã RMA (RMA-2026001)..."
+                <input type="search" name="q" value="{{ q }}" class="form-control touch-input"
+                       placeholder="Nhập Serial, SĐT, Mã đơn hoặc Mã RMA..."
                        aria-label="Từ khóa tra cứu bảo hành hoặc phiếu RMA">
             </div>
             <div class="col-md-3 d-grid">
-                <button type="submit" class="btn btn-retail">
+                <button type="submit" class="btn btn-retail touch-btn">
                     <i class="bi bi-search me-1"></i>Tra cứu ngay
                 </button>
             </div>
         </form>
 
         {% if q %}
-            <h2 class="h6 fw-bold mb-2">1. Kết quả Bảo hành Điện tử ({{ warranty_results|length }})</h2>
+            <h2 class="h6 fw-bold mb-2">1. Bảo hành Điện tử ({{ warranty_results|length }})</h2>
             {% if warranty_results %}
-            <div class="table-scroll-region mb-4" role="region" tabindex="0" aria-label="Danh sách bảo hành điện tử">
+            <div class="d-grid gap-2 d-md-none mb-4">
+                {% for w in warranty_results %}
+                <div class="border rounded-3 p-3 bg-light">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                        <code class="fw-bold">{{ w.warranty_code }}</code>
+                        {% if w.get('effective_status') == 'active' %}
+                        <span class="sc-badge sc-badge-green">Còn {{ w.get('remaining_days', 0) }}N</span>
+                        {% else %}
+                        <span class="sc-badge sc-badge-muted">Hết hạn</span>
+                        {% endif %}
+                    </div>
+                    <div class="fw-semibold small mb-1">{{ w.get('product_name') or w.get('product_name_snapshot', 'Thiết bị') }}</div>
+                    <div class="small text-muted">SN: {{ w.serial_number }} · Đơn: {{ w.order_code }} · Hết hạn: {{ w.end_date }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="table-scroll-region d-none d-md-block mb-4" role="region" tabindex="0" aria-label="Danh sách bảo hành điện tử">
                 <table class="table table-hover align-middle small">
                     <thead class="table-light">
                         <tr>
@@ -86,9 +102,22 @@
             <p class="small text-muted mb-4">Không tìm thấy phiếu bảo hành điện tử khớp "{{ q }}".</p>
             {% endif %}
 
-            <h2 class="h6 fw-bold mb-2">2. Tiến độ Phiếu tiếp nhận Kỹ thuật RMA ({{ rma_tickets|length }})</h2>
+            <h2 class="h6 fw-bold mb-2">2. Phiếu tiếp nhận RMA ({{ rma_tickets|length }})</h2>
             {% if rma_tickets %}
-            <div class="table-scroll-region" role="region" tabindex="0" aria-label="Tiến độ phiếu kỹ thuật RMA">
+            <div class="d-grid gap-2 d-md-none">
+                {% for t in rma_tickets %}
+                <div class="border rounded-3 p-3 bg-light">
+                    <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                        <code>{{ t.ticket_code }}</code>
+                        <span class="sc-badge sc-badge-blue">{{ t.status }}</span>
+                    </div>
+                    <div class="fw-semibold small">{{ t.device_name }}</div>
+                    <div class="small text-muted mb-1">{{ t.service_type }}{% if t.serial_number %} · SN: {{ t.serial_number }}{% endif %}</div>
+                    <div class="small">{{ t.get('admin_note') or t.issue_description }}</div>
+                </div>
+                {% endfor %}
+            </div>
+            <div class="table-scroll-region d-none d-md-block" role="region" tabindex="0" aria-label="Tiến độ phiếu kỹ thuật RMA">
                 <table class="table table-hover align-middle small">
                     <thead class="table-light">
                         <tr>
@@ -164,7 +193,7 @@
                 {{ ticket_form.issue_description(class="form-control", rows=3, required=True, placeholder="Mô tả tình trạng máy, lỗi focus, bụi cảm biến...") }}
             </div>
             <div class="col-12">
-                <button type="submit" class="btn btn-retail px-4">
+                <button type="submit" class="btn btn-retail touch-btn w-100 w-md-auto px-4">
                     <i class="bi bi-send-check me-1"></i>Tạo phiếu đặt lịch RMA
                 </button>
             </div>
