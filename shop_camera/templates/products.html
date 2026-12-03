@@ -91,17 +91,19 @@
 <!-- Compact Category Rail + Expandable Menu -->
 <section class="mb-2 mb-md-3" aria-label="Danh mục thiết bị">
     <div class="d-flex align-items-center gap-2">
-        <button class="btn btn-dark category-expand-btn flex-shrink-0"
+        <button class="btn category-expand-btn flex-shrink-0"
                 type="button"
                 data-bs-toggle="collapse"
                 data-bs-target="#allCategoriesCollapse"
                 aria-expanded="false"
                 aria-controls="allCategoriesCollapse">
-            <i class="bi bi-grid-fill"></i>
-            <span>Danh mục</span>
+            <i class="bi bi-grid"></i>
+            <span>Danh mục ({{ categories|length }})</span>
             <i class="bi bi-chevron-down small"></i>
         </button>
 
+        {% set top_categories = categories[:5] %}
+        {% set top_slugs = top_categories | map(attribute='slug') | list %}
         <nav class="category-quick-strip flex-grow-1" aria-label="Danh mục nhanh">
             <a href="{{ url_for('shop.product_list') }}"
                class="category-pill {% if not filters.category and not filters.get('origin') and not filters.mount and not filters.q and not filters.get('has_video') %}active{% endif %}"
@@ -116,7 +118,17 @@
                class="category-pill {% if filters.get('origin') == 'used' %}active{% endif %}">
                 Máy cũ
             </a>
-            {% for c in categories %}
+            {% if filters.category and filters.category not in top_slugs %}
+                {% for c in categories if c.slug == filters.category %}
+                <a href="{{ url_for('shop.product_list', category=c.slug) }}"
+                   class="category-pill active"
+                   aria-current="true">
+                    <span>{{ c.name }}</span>
+                    {% if c.get('product_count') %}<small class="opacity-75 tabular-nums">({{ c.product_count }})</small>{% endif %}
+                </a>
+                {% endfor %}
+            {% endif %}
+            {% for c in top_categories %}
             <a href="{{ url_for('shop.product_list', category=c.slug) }}"
                class="category-pill {% if filters.category == c.slug %}active{% endif %}"
                {% if filters.category == c.slug %}aria-current="true"{% endif %}>

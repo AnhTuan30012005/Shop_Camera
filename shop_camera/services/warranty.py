@@ -20,6 +20,13 @@ TICKET_STATUS_LABELS: dict[str, str] = {
     "rejected": "Từ chối / Khách hủy",
 }
 
+SERVICE_TYPE_LABELS: dict[str, str] = {
+    "cleaning_calibration": "Vệ sinh cảm biến & cân nét",
+    "warranty_swap": "Bao test / Bảo hành 1 đổi 1",
+    "manufacturer_warranty": "Bảo hành chính hãng định kỳ",
+    "paid_repair": "Sửa chữa dịch vụ / Thay linh kiện",
+}
+
 
 def lookup_warranties(query: str) -> list[dict[str, Any]]:
     """Tra cứu phiếu bảo hành công khai dựa trên Serial, Mã phiếu hoặc SĐT khách hàng."""

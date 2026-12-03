@@ -103,16 +103,18 @@
             {% endif %}
 
             <h2 class="h6 fw-bold mb-2">2. Phiếu tiếp nhận RMA ({{ rma_tickets|length }})</h2>
+            {% set svc_map = service_labels|default({}) %}
+            {% set st_map = status_labels|default({}) %}
             {% if rma_tickets %}
             <div class="d-grid gap-2 d-md-none">
                 {% for t in rma_tickets %}
                 <div class="border rounded-3 p-3 bg-light">
                     <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
                         <code>{{ t.ticket_code }}</code>
-                        <span class="sc-badge sc-badge-blue">{{ t.status }}</span>
+                        <span class="sc-badge sc-badge-blue">{{ st_map.get(t.status, t.status) }}</span>
                     </div>
                     <div class="fw-semibold small">{{ t.device_name }}</div>
-                    <div class="small text-muted mb-1">{{ t.service_type }}{% if t.serial_number %} · SN: {{ t.serial_number }}{% endif %}</div>
+                    <div class="small text-muted mb-1">{{ svc_map.get(t.service_type, t.service_type) }}{% if t.serial_number %} · SN: {{ t.serial_number }}{% endif %}</div>
                     <div class="small">{{ t.get('admin_note') or t.issue_description }}</div>
                 </div>
                 {% endfor %}
@@ -136,8 +138,8 @@
                                 <div class="fw-semibold">{{ t.device_name }}</div>
                                 {% if t.serial_number %}<small class="text-muted">SN: {{ t.serial_number }}</small>{% endif %}
                             </td>
-                            <td>{{ t.service_type }}</td>
-                            <td><span class="sc-badge sc-badge-blue">{{ t.status }}</span></td>
+                            <td>{{ svc_map.get(t.service_type, t.service_type) }}</td>
+                            <td><span class="sc-badge sc-badge-blue">{{ st_map.get(t.status, t.status) }}</span></td>
                             <td>{{ t.get('admin_note') or t.issue_description }}</td>
                         </tr>
                         {% endfor %}

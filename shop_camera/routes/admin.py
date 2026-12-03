@@ -41,6 +41,7 @@ from shop_camera.services.orders import (
     transition_order_status,
 )
 from shop_camera.services.warranty import (
+    SERVICE_TYPE_LABELS,
     TICKET_STATUS_LABELS,
     ServiceTicketError,
     list_service_tickets,
@@ -462,6 +463,7 @@ def tickets():
         status_tab=status_tab,
         q=q,
         status_labels=TICKET_STATUS_LABELS,
+        service_labels=SERVICE_TYPE_LABELS,
     )
 
 
