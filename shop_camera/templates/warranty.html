@@ -109,7 +109,7 @@
                             </td>
                             <td>{{ t.service_type }}</td>
                             <td><span class="sc-badge sc-badge-blue">{{ t.status }}</span></td>
-                            <td>{{ t.technician_note or t.issue_description }}</td>
+                            <td>{{ t.get('admin_note') or t.issue_description }}</td>
                         </tr>
                         {% endfor %}
                     </tbody>

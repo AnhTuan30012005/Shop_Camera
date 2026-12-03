@@ -79,7 +79,7 @@
                                    class="form-control form-control-sm" placeholder="Phụ kiện nhận">
                         </div>
                         <div class="col-9 col-xl-2">
-                            <input type="text" name="admin_note" value="{{ t.technician_note or '' }}"
+                            <input type="text" name="admin_note" value="{{ t.get('admin_note') or '' }}"
                                    class="form-control form-control-sm" placeholder="Ghi chú kỹ thuật">
                         </div>
                         <div class="col-3 col-xl-1 d-grid">

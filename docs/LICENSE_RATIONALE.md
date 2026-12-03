@@ -36,3 +36,17 @@ Dự án **Shop_Camera** sử dụng giấy phép **MIT License** (xem toàn vă
 ## 4. Kết luận
 
 **MIT License** phản ánh đúng tinh thần mở, thực dụng và dễ tiếp cận nhất cho **Shop_Camera**.
+
+---
+
+## 5. Kiểm kê Giấy phép Thư viện Phụ thuộc (Dependency License Audit)
+
+Kết quả kiểm tra các gói Python thực tế trong môi trường dự án:
+
+| Thư viện | Giấy phép | Mức độ tương thích với MIT |
+|---|---|---|
+| `Flask`, `MarkupSafe`, `Werkzeug`, `Jinja2`, `Flask-WTF`, `WTForms`, `click`, `python-dotenv` | BSD-3-Clause | Tương thích hoàn toàn |
+| `gunicorn`, `pytest`, `pytest-cov`, `ruff`, `build`, `pluggy`, `iniconfig` | MIT | Tương thích hoàn toàn |
+| `pillow` | MIT-CMU | Tương thích hoàn toàn |
+| `coverage`, `tzdata`, `packaging` | Apache-2.0 / BSD-2-Clause | Tương thích (Permissive) |
+| `psycopg`, `psycopg-pool`, `psycopg-binary` | LGPL-3.0-only | Tương thích ở mức thư viện (sử dụng qua API công khai, không sửa đổi mã nguồn `psycopg`) |

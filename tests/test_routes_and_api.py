@@ -437,3 +437,195 @@ def test_csrf_protection_enforced_on_web_post(monkeypatch):
     # POST không có csrf_token bị chặn và chuyển hướng kèm thông báo
     res = c.post("/compare/toggle/1", follow_redirects=False)
     assert res.status_code == 302
+
+
+def test_variants_reviews_contact_only_and_rma_routes(client, monkeypatch):
+    _patch_catalog(monkeypatch)
+    contact_product = {
+        **SAMPLE_PRODUCT,
+        "id": 9,
+        "name": "Ricoh GR IV Monochrome",
+        "price": 0,
+        "is_contact_only": True,
+        "origin_type": "official_new",
+        "test_days": 15,
+        "gifts_json": ["Tặng Thẻ nhớ SDXC 64GB", "Bộ vệ sinh sensor"],
+        "highlights_json": ["Cảm biến đơn sắc chuyên dụng"],
+    }
+    monkeypatch.setattr(
+        shop_routes,
+        "get_product_detail",
+        lambda pid: {
+            "product": contact_product if pid == 9 else SAMPLE_PRODUCT,
+            "units": [],
+            "images": [],
+            "variants": [
+                {"id": 21, "product_id": 1, "sku": "A7M4-BODY", "variant_label": "Body Only", "mount_code": "Sony E", "price": 52_900_000, "stock": 3},
+                {"id": 22, "product_id": 1, "sku": "A7M4-KIT", "variant_label": "Kit 28-70mm", "mount_code": "Sony E", "price": 57_900_000, "stock": 2},
+            ],
+            "reviews": [{"reviewer_name": "Bảo", "rating": 5, "comment": "Rất nét"}],
+            "compatible": [],
+        },
+    )
+    monkeypatch.setattr(shop_routes, "add_product_review", lambda **kw: 101)
+    monkeypatch.setattr(
+        shop_routes,
+        "create_service_ticket",
+        lambda **kw: {"id": 3, "ticket_code": "RMA-2026999", "status": "pending"},
+    )
+    monkeypatch.setattr(shop_routes, "lookup_warranties", lambda q: [])
+    monkeypatch.setattr(
+        shop_routes,
+        "lookup_service_tickets",
+        lambda q: [
+            {
+                "ticket_code": "RMA-2026999",
+                "device_name": "Sony A7 IV",
+                "serial_number": "SN-101",
+                "service_type": "cleaning_calibration",
+                "status": "pending",
+                "admin_note": "Đã tiếp nhận",
+                "issue_description": "Vệ sinh cảm biến",
+            }
+        ],
+    )
+
+    res_var = client.get("/products/1?variant_id=22")
+    assert res_var.status_code == 200
+    assert "Kit 28-70mm" in res_var.get_data(as_text=True)
+
+    res_contact = client.get("/products/9")
+    assert res_contact.status_code == 200
+    assert "Liên hệ" in res_contact.get_data(as_text=True)
+
+    res_block = client.post("/cart/add/9", data={"quantity": 1}, follow_redirects=True)
+    assert res_block.status_code == 200
+    assert "liên hệ" in res_block.get_data(as_text=True).lower()
+
+    res_rev = client.post(
+        "/products/1/reviews",
+        data={"reviewer_name": "Minh Anh", "rating": "5", "comment": "Hàng chính hãng rất đẹp"},
+        follow_redirects=True,
+    )
+    assert res_rev.status_code == 200
+
+    res_book = client.get("/warranty?tab=booking")
+    assert res_book.status_code == 200
+    res_post_rma = client.post(
+        "/warranty/ticket",
+        data={
+            "customer_name": "Trần An",
+            "customer_phone": "0909123456",
+            "device_name": "Sony A7 IV",
+            "serial_number": "SN-101",
+            "service_type": "cleaning_calibration",
+            "issue_description": "Bụi cảm biến",
+        },
+        follow_redirects=True,
+    )
+    assert res_post_rma.status_code == 200
+    assert "RMA-2026999" in res_post_rma.get_data(as_text=True)
+
+    # Admin tickets, assign serial & REST instant search / RMA API
+    monkeypatch.setattr(
+        admin_routes,
+        "verify_admin_credentials",
+        lambda u, p: {"id": 1, "username": "admin", "full_name": "Admin", "role": "admin"},
+    )
+    monkeypatch.setattr(
+        admin_routes,
+        "get_dashboard_metrics",
+        lambda: {
+            "stats": {"total_products": 10, "pending_orders": 1, "monthly_revenue": 0, "low_stock_count": 0, "open_tickets": 1},
+            "condition_split": [],
+            "low_stock_products": [],
+            "recent_orders": [],
+            "daily_labels": [],
+            "daily_revenue": [],
+        },
+    )
+    monkeypatch.setattr(
+        admin_routes,
+        "list_service_tickets",
+        lambda status_tab="all", q="": {
+            "items": [
+                {
+                    "id": 3,
+                    "ticket_code": "RMA-2026999",
+                    "customer_name": "Trần An",
+                    "customer_phone": "0909123456",
+                    "device_name": "Sony A7 IV",
+                    "serial_number": "SN-101",
+                    "service_type": "cleaning_calibration",
+                    "issue_description": "Bụi cảm biến",
+                    "estimated_cost": 0,
+                    "shutter_count": 3200,
+                    "received_accessories": "Pin zin",
+                    "admin_note": "",
+                    "status": "pending",
+                }
+            ],
+            "status_counts": {"pending": 1},
+            "total_all": 1,
+        },
+    )
+    monkeypatch.setattr(admin_routes, "update_service_ticket", lambda tid, **kw: {"id": tid, "ticket_code": "RMA-2026999"})
+    monkeypatch.setattr(admin_routes, "assign_order_item_serial", lambda **kw: "SN-ASSIGNED-1")
+    monkeypatch.setattr(
+        admin_routes,
+        "get_order_detail",
+        lambda **kw: {
+            "order": {
+                "id": 10,
+                "order_code": "CAM-10",
+                "customer_name": "An",
+                "phone": "0909123456",
+                "email": "",
+                "delivery_method": "pickup",
+                "shipping_address": "Huế",
+                "payment_method": "cod",
+                "total_amount": 52_900_000,
+                "status": "Chờ xác nhận",
+            },
+            "items": [{"id": 1, "product_name_snapshot": "Sony A7 IV", "serial_snapshot": "SN-ASSIGNED-1", "unit_price": 52_900_000, "quantity": 1}],
+            "history": [],
+            "warranties": [],
+            "allowed_next": ["Đã giữ máy"],
+        },
+    )
+    monkeypatch.setattr(admin_routes, "add_product_variant", lambda **kw: 55)
+    monkeypatch.setattr(
+        admin_routes,
+        "get_product_detail",
+        lambda pid: {"product": SAMPLE_PRODUCT, "units": [], "variants": [], "images": [], "reviews": [], "compatible": []},
+    )
+    monkeypatch.setattr(admin_routes, "list_brands", lambda: [{"id": 1, "name": "Sony", "slug": "sony"}])
+    monkeypatch.setattr(admin_routes, "list_categories", lambda: [{"id": 1, "name": "Body", "slug": "body"}])
+
+    client.post("/admin/login", data={"username": "admin", "password": "secret"}, follow_redirects=True)
+    assert "RMA-2026999" in client.get("/admin/tickets").get_data(as_text=True)
+    assert client.post("/admin/tickets/3", data={"status": "inspecting", "estimated_cost": "0"}, follow_redirects=True).status_code == 200
+    assert client.post("/admin/orders/10/assign-serial", data={"item_id": "1", "serial_number": "SN-ASSIGNED-1"}, follow_redirects=True).status_code == 200
+    assert client.post(
+        "/admin/products/1/variants",
+        data={"sku": "V-1", "variant_label": "Kit", "mount_code": "Sony E", "price": "55000000", "stock": "2"},
+        follow_redirects=True,
+    ).status_code == 200
+
+    monkeypatch.setattr(api_routes, "search_products", lambda **kw: {"items": [SAMPLE_PRODUCT], "total": 1})
+    monkeypatch.setattr(api_routes, "create_service_ticket", lambda **kw: {"id": 8, "ticket_code": "RMA-API-8", "status": "pending"})
+    monkeypatch.setattr(api_routes, "update_service_ticket", lambda tid, **kw: {"id": tid, "ticket_code": "RMA-API-8", "status": kw["status"]})
+
+    assert client.get("/api/v1/products/instant?q=").get_json()["items"] == []
+    assert client.get("/api/v1/products/instant?q=Sony").get_json()["items"][0]["sku"] == "SN-A7M4-NEW"
+    res_api_rma = client.post(
+        "/api/v1/service-tickets",
+        json={"customer_name": "API User", "customer_phone": "0909000111", "device_name": "Canon R50 V", "issue_description": "Kiểm tra"},
+    )
+    assert res_api_rma.status_code == 201
+    assert client.patch("/api/v1/service-tickets/8", json={"status": "inspecting"}).status_code == 401
+    assert client.patch(
+        "/api/v1/service-tickets/8",
+        headers={"X-API-Key": "test-api-key"},
+        json={"status": "inspecting", "estimated_cost": 150000},
+    ).status_code == 200

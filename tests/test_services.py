@@ -468,3 +468,172 @@ def test_admin_delete_guards(monkeypatch):
     monkeypatch.setattr(admin_svc, "fetch_one", lambda sql, params=(): brand_resps.pop(0))
     with pytest.raises(admin_svc.AdminBusinessError, match="sản phẩm"):
         admin_svc.delete_brand(3)
+
+
+def test_variant_cart_key_and_pricing(app, monkeypatch):
+    assert cart_svc.parse_cart_key("12") == (12, None)
+    assert cart_svc.parse_cart_key("12:34") == (12, 34)
+    assert cart_svc.parse_cart_key("abc") is None
+    assert cart_svc.make_cart_key(12, 34) == "12:34"
+    assert cart_svc.make_cart_key(12, None) == "12"
+
+    base_rows = [
+        {
+            "id": 5,
+            "sku": "CN-R50V",
+            "name": "Canon EOS R50 V",
+            "brand_name": "Canon",
+            "category_name": "Body Máy Ảnh",
+            "product_type": "body",
+            "mount_type": "Canon RF-S",
+            "condition": "new",
+            "condition_percent": 100,
+            "price": 19_900_000,
+            "stock": 2,
+            "warranty_months": 24,
+            "is_contact_only": False,
+        }
+    ]
+    variant_rows = [
+        {
+            "id": 99,
+            "product_id": 5,
+            "sku": "CN-R50V-KIT",
+            "variant_label": "Bộ Kit 18-45mm",
+            "mount_code": "RF-S",
+            "price": 23_490_000,
+            "stock": 4,
+        }
+    ]
+    calls = iter([base_rows, variant_rows])
+    monkeypatch.setattr(cart_svc, "fetch_all", lambda sql, params=(): next(calls))
+
+    with app.app_context():
+        details = cart_svc.get_cart_details({"5:99": 2}, delivery_method="pickup", payment_method="cod")
+    assert details["total_qty"] == 2
+    assert details["subtotal"] == 46_980_000
+    assert details["items"][0]["variant_label"] == "Bộ Kit 18-45mm"
+    assert details["items"][0]["mount_code"] == "RF-S"
+
+
+def test_create_order_rejects_contact_only(app, monkeypatch):
+    cur = _FakeCursor(
+        [
+            {
+                "id": 88,
+                "sku": "RICOH-GR4-MONO",
+                "name": "Ricoh GR IV Monochrome",
+                "price": 0,
+                "stock": 1,
+                "condition": "new",
+                "warranty_months": 24,
+                "is_active": True,
+                "is_contact_only": True,
+            }
+        ]
+    )
+
+    @contextmanager
+    def fake_conn():
+        yield _FakeConn(cur)
+
+    monkeypatch.setattr(order_svc, "get_conn", fake_conn)
+    with app.app_context():
+        with pytest.raises(order_svc.OrderError, match="Liên hệ"):
+            order_svc.create_order(
+                cart_quantities={88: 1},
+                customer_name="Khách A",
+                phone="0909111222",
+                shipping_address="Huế",
+            )
+
+
+def test_assign_order_item_serial_and_rma_service(monkeypatch):
+    with pytest.raises(order_svc.OrderError):
+        order_svc.assign_order_item_serial(order_id=1, item_id=1, serial_number="   ")
+
+    cur = _FakeCursor([{"id": 5}, None, None])
+
+    @contextmanager
+    def fake_conn():
+        yield _FakeConn(cur)
+
+    monkeypatch.setattr(order_svc, "get_conn", fake_conn)
+    sn = order_svc.assign_order_item_serial(order_id=10, item_id=5, serial_number="sn-a7m4-99")
+    assert sn == "SN-A7M4-99"
+    assert len(cur.executed) == 3
+
+    # Service tickets (RMA)
+    with pytest.raises(warranty_svc.ServiceTicketError):
+        warranty_svc.create_service_ticket(
+            customer_name="",
+            customer_phone="0909",
+            device_name="Sony A7",
+            issue_description="Bụi sensor",
+        )
+
+    created_row = {
+        "id": 12,
+        "ticket_code": "RMA-2026-AB12CD",
+        "customer_name": "Minh",
+        "status": "pending",
+        "estimated_cost": 0,
+    }
+    monkeypatch.setattr(warranty_svc, "execute_sql", lambda sql, params=(), returning=True: created_row)
+    ticket = warranty_svc.create_service_ticket(
+        customer_name="Minh",
+        customer_phone="0909123456",
+        device_name="Sony A7M4",
+        serial_number="SN-101",
+        service_type="cleaning_calibration",
+        issue_description="Vệ sinh sensor",
+    )
+    assert ticket["ticket_code"] == "RMA-2026-AB12CD"
+
+    monkeypatch.setattr(
+        warranty_svc,
+        "fetch_all",
+        lambda sql, params=(): [{"status": "pending", "cnt": 2}] if "GROUP BY" in sql else [{"id": 12, "ticket_code": "RMA-1", "status": "pending"}],
+    )
+    listed = warranty_svc.list_service_tickets(status_tab="pending", q="RMA")
+    assert listed["total_all"] == 2
+    assert len(listed["items"]) == 1
+    assert len(warranty_svc.lookup_service_tickets("RMA-1")) == 1
+    assert warranty_svc.lookup_service_tickets("  ") == []
+
+    with pytest.raises(warranty_svc.ServiceTicketError):
+        warranty_svc.update_service_ticket(12, status="invalid_state")
+
+    monkeypatch.setattr(warranty_svc, "fetch_one", lambda sql, params=(): {"id": 12})
+    monkeypatch.setattr(
+        warranty_svc,
+        "execute_sql",
+        lambda sql, params=(), returning=True: {"id": 12, "ticket_code": "RMA-2026-AB12CD", "status": "repairing"},
+    )
+    updated = warranty_svc.update_service_ticket(
+        12, status="repairing", estimated_cost=350000, shutter_count=4500, admin_note="Đang căn chỉnh"
+    )
+    assert updated["status"] == "repairing"
+
+
+def test_reviews_variants_and_gifts_helpers(monkeypatch):
+    monkeypatch.setattr(catalog_svc, "execute_sql", lambda sql, params=(), returning=True: {"id": 44})
+    assert catalog_svc.add_product_review(1, "Tuấn", 5, "Máy đẹp, giao nhanh") == 44
+
+    assert admin_svc._parse_gifts('["Túi máy ảnh", "Thẻ SD 64GB"]') == ["Túi máy ảnh", "Thẻ SD 64GB"]
+    assert admin_svc._parse_gifts("Thẻ SD 64GB\nKhăn lau") == [
+        {"title": "Thẻ SD 64GB", "value": 0},
+        {"title": "Khăn lau", "value": 0},
+    ]
+
+    monkeypatch.setattr(admin_svc, "fetch_one", lambda sql, params=(): None)
+    monkeypatch.setattr(admin_svc, "execute_sql", lambda sql, params=(), returning=True: {"id": 55})
+    vid = admin_svc.add_product_variant(
+        product_id=1,
+        sku="LAOWA-55-E",
+        variant_label="Ngàm Sony E",
+        mount_code="Sony E",
+        price=14_500_000,
+        stock=2,
+    )
+    assert vid == 55
