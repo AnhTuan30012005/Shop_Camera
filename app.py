@@ -3,7 +3,7 @@
 import os
 
 from shop_camera import create_app
-from shop_camera.db import init_schema
+from shop_camera.db import fetch_one, init_schema
 from shop_camera.seed import seed_database
 
 app = create_app()
@@ -12,6 +12,9 @@ app = create_app()
 def ensure_initialized() -> None:
     """Khởi tạo schema & dữ liệu mẫu an toàn khi chạy ứng dụng lần đầu."""
     with app.app_context():
+        exists = fetch_one("SELECT to_regclass('public.products') AS tbl")
+        if exists and exists.get("tbl"):
+            return
         init_schema()
         seed_database()
 
