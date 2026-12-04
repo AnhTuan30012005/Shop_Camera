@@ -3,39 +3,40 @@
 {% block title %}Tài khoản của tôi · Shop_Camera{% endblock %}
 
 {% block content %}
-<div class="sc-card p-3 p-lg-4 mb-4">
+<div class="sc-account-shell">
+<div class="sc-card p-3 mb-3">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div class="d-flex align-items-center gap-3">
-            <div class="rounded-circle bg-light border d-flex align-items-center justify-content-center" style="width: 52px; height: 52px;">
-                <i class="bi bi-person-fill text-danger fs-4"></i>
+            <div class="rounded-circle bg-light border d-flex align-items-center justify-content-center flex-shrink-0" style="width: 44px; height: 44px;">
+                <i class="bi bi-person-fill text-danger fs-5"></i>
             </div>
             <div>
-                <h1 class="h4 fw-bold mb-0">{{ customer.full_name }}</h1>
+                <h1 class="h5 fw-bold mb-0">{{ customer.full_name }}</h1>
                 <div class="small text-muted">{{ customer.phone }} · {{ customer.email }}</div>
             </div>
         </div>
         <form method="POST" action="{{ url_for('shop.account_logout') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit" class="btn btn-outline-secondary btn-sm touch-btn px-3">
+            <button type="submit" class="btn btn-outline-dark btn-sm px-3" style="min-height: 36px;">
                 <i class="bi bi-box-arrow-right me-1"></i>Đăng xuất
             </button>
         </form>
     </div>
 </div>
 
-<div class="row g-4 align-items-start">
+<div class="row g-3 align-items-start">
     <!-- Left: Orders History -->
     <div class="col-lg-7">
-        <div class="sc-card p-3 p-lg-4 mb-4">
+        <div class="sc-card p-3">
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <h2 class="h5 fw-bold mb-0"><i class="bi bi-receipt text-danger me-2"></i>Đơn hàng của tôi ({{ orders|length }})</h2>
+                <h2 class="h6 fw-bold mb-0"><i class="bi bi-receipt text-danger me-2"></i>Đơn hàng của tôi ({{ orders|length }})</h2>
                 <a href="{{ url_for('shop.track_order') }}" class="small text-decoration-none">Tra cứu thêm</a>
             </div>
             {% if orders %}
-            <div class="d-grid gap-3">
+            <div class="d-grid gap-2">
                 {% for o in orders %}
                 <article class="border rounded-3 p-3 bg-light">
-                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-1">
                         <div>
                             <a href="{{ url_for('shop.order_confirmation', order_code=o.order_code) }}" class="fw-bold text-decoration-none">
                                 {{ o.order_code }}
@@ -68,20 +69,20 @@
                 {% endfor %}
             </div>
             {% else %}
-            <p class="small text-muted mb-0">Bạn chưa đặt đơn hàng nào khi đăng nhập tài khoản này.</p>
+            <p class="small text-muted mb-0">Chưa có đơn hàng nào khớp với SĐT hoặc Email của tài khoản này.</p>
             {% endif %}
         </div>
     </div>
 
     <!-- Right: Saved Administrative Addresses -->
     <div class="col-lg-5">
-        <div class="sc-card p-3 p-lg-4">
-            <h2 class="h5 fw-bold mb-3"><i class="bi bi-geo-alt-fill text-danger me-2"></i>Sổ Địa chỉ Giao hàng ({{ addresses|length }})</h2>
+        <div class="sc-card p-3">
+            <h2 class="h6 fw-bold mb-3"><i class="bi bi-geo-alt-fill text-danger me-2"></i>Sổ Địa chỉ Giao hàng ({{ addresses|length }})</h2>
 
             {% if addresses %}
-            <div class="d-grid gap-2 mb-4">
+            <div class="d-grid gap-2 mb-3">
                 {% for a in addresses %}
-                <div class="border rounded-3 p-3 bg-light">
+                <div class="border rounded-3 p-2 px-3 bg-light">
                     <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
                         <div class="fw-bold small">{{ a.recipient_name }} · {{ a.phone }}</div>
                         {% if a.is_default %}
@@ -93,12 +94,12 @@
                         {% if not a.is_default %}
                         <form method="POST" action="{{ url_for('shop.account_default_address', addr_id=a.id) }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="btn btn-sm btn-outline-dark">Đặt mặc định</button>
+                            <button type="submit" class="btn btn-sm btn-outline-dark py-1 px-2" style="font-size: 0.78rem;">Đặt mặc định</button>
                         </form>
                         {% endif %}
                         <form method="POST" action="{{ url_for('shop.account_delete_address', addr_id=a.id) }}">
                             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                            <button type="submit" class="btn btn-sm btn-outline-danger">Xóa</button>
+                            <button type="submit" class="btn btn-sm btn-outline-danger py-1 px-2" style="font-size: 0.78rem;">Xóa</button>
                         </form>
                     </div>
                 </div>
@@ -108,44 +109,52 @@
             <p class="small text-muted mb-3">Chưa có địa chỉ nào được lưu. Thêm địa chỉ chuẩn hành chính bên dưới để điền nhanh khi đặt hàng.</p>
             {% endif %}
 
-            <hr>
-            <h3 class="h6 fw-bold mb-2">+ Thêm địa chỉ mới</h3>
-            <form method="POST" action="{{ url_for('shop.account_add_address') }}" class="d-grid gap-2">
-                {{ addr_form.hidden_tag() }}
-                {{ addr_form.province_name(id="addr-province-name", type="hidden") }}
-                {{ addr_form.ward_name(id="addr-ward-name", type="hidden") }}
-                <div>
-                    <label class="form-label small fw-semibold mb-1">{{ addr_form.recipient_name.label.text }}</label>
-                    {{ addr_form.recipient_name(class="form-control touch-input", required=True) }}
-                </div>
-                <div>
-                    <label class="form-label small fw-semibold mb-1">{{ addr_form.phone.label.text }}</label>
-                    {{ addr_form.phone(class="form-control touch-input", required=True) }}
-                </div>
-                <div>
-                    <label for="addr-province-select" class="form-label small fw-semibold mb-1">Tỉnh / Thành phố *</label>
-                    <select id="addr-province-select" class="form-select touch-input" required>
-                        <option value="">Đang tải Tỉnh / Thành phố...</option>
-                    </select>
-                </div>
-                <div>
-                    <label for="addr-ward-select" class="form-label small fw-semibold mb-1">Phường / Xã *</label>
-                    <select id="addr-ward-select" class="form-select touch-input" disabled required>
-                        <option value="">Chọn Phường / Xã</option>
-                    </select>
-                </div>
-                <div>
-                    <label class="form-label small fw-semibold mb-1">{{ addr_form.street_address.label.text }}</label>
-                    {{ addr_form.street_address(class="form-control touch-input", required=True, placeholder="Số nhà, tên đường...") }}
-                </div>
-                <div class="form-check mt-1">
-                    {{ addr_form.is_default(class="form-check-input", id="addr-is-default") }}
-                    <label class="form-check-label small" for="addr-is-default">{{ addr_form.is_default.label.text }}</label>
-                </div>
-                <button type="submit" class="btn btn-retail touch-btn mt-1">Lưu địa chỉ mới</button>
-            </form>
+            <details class="border-top pt-3" {% if not addresses %}open{% endif %}>
+                <summary class="small fw-bold cursor-pointer d-flex align-items-center gap-1 text-danger" style="list-style: none;">
+                    <i class="bi bi-plus-circle"></i> Thêm địa chỉ mới
+                </summary>
+                <form method="POST" action="{{ url_for('shop.account_add_address') }}" class="d-grid gap-2 mt-2">
+                    {{ addr_form.hidden_tag() }}
+                    {{ addr_form.province_name(id="addr-province-name", type="hidden") }}
+                    {{ addr_form.ward_name(id="addr-ward-name", type="hidden") }}
+                    <div class="row g-2">
+                        <div class="col-sm-6">
+                            <label class="form-label small fw-semibold mb-1">{{ addr_form.recipient_name.label.text }}</label>
+                            {{ addr_form.recipient_name(class="form-control touch-input", required=True) }}
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label small fw-semibold mb-1">{{ addr_form.phone.label.text }}</label>
+                            {{ addr_form.phone(class="form-control touch-input", required=True) }}
+                        </div>
+                    </div>
+                    <div class="row g-2">
+                        <div class="col-sm-6">
+                            <label for="addr-province-select" class="form-label small fw-semibold mb-1">Tỉnh / Thành phố *</label>
+                            <select id="addr-province-select" class="form-select touch-input" required>
+                                <option value="">Đang tải Tỉnh / Thành phố...</option>
+                            </select>
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="addr-ward-select" class="form-label small fw-semibold mb-1">Phường / Xã *</label>
+                            <select id="addr-ward-select" class="form-select touch-input" disabled required>
+                                <option value="">Chọn Phường / Xã</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="form-label small fw-semibold mb-1">{{ addr_form.street_address.label.text }}</label>
+                        {{ addr_form.street_address(class="form-control touch-input", required=True, placeholder="Số nhà, tên đường...") }}
+                    </div>
+                    <div class="form-check mt-1">
+                        {{ addr_form.is_default(class="form-check-input", id="addr-is-default") }}
+                        <label class="form-check-label small" for="addr-is-default">{{ addr_form.is_default.label.text }}</label>
+                    </div>
+                    <button type="submit" class="btn btn-retail touch-btn mt-1">Lưu địa chỉ mới</button>
+                </form>
+            </details>
         </div>
     </div>
+</div>
 </div>
 {% endblock %}
 

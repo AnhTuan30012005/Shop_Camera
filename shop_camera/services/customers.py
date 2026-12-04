@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from flask import current_app, has_app_context
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from shop_camera.db import execute_sql, fetch_all, fetch_one, get_conn
@@ -54,7 +55,31 @@ def register_customer(
     )
     customer = _public_customer(row)
     assert customer is not None
+    claim_guest_orders_for_customer(customer["id"], clean_phone, clean_email)
     return customer
+
+
+def claim_guest_orders_for_customer(customer_id: int, phone: str, email: str = "") -> int:
+    """Gắn các đơn hàng khách vãng lai có cùng SĐT hoặc Email vào tài khoản khách hàng."""
+    if has_app_context() and not current_app.extensions.get("db_pool"):
+        return 0
+    clean_phone = (phone or "").strip()
+    clean_email = (email or "").strip().lower()
+    if not customer_id or (not clean_phone and not clean_email):
+        return 0
+    res = execute_sql(
+        """
+        UPDATE orders
+        SET customer_id = %s, updated_at = NOW()
+        WHERE customer_id IS NULL
+          AND (
+              phone = %s
+              OR (%s <> '' AND LOWER(email) = LOWER(%s))
+          )
+        """,
+        (customer_id, clean_phone, clean_email, clean_email),
+    )
+    return int(res) if isinstance(res, int) else 0
 
 
 def authenticate_customer(identifier: str, password: str) -> dict[str, Any]:
@@ -87,14 +112,22 @@ def get_customer_by_id(customer_id: int) -> dict[str, Any] | None:
 
 
 def list_customer_orders(customer_id: int) -> list[dict[str, Any]]:
-    """Lấy lịch sử đơn hàng thuộc về khách hàng đang đăng nhập."""
+    """Lấy lịch sử đơn hàng thuộc về khách hàng (gồm cả đơn đặt trước đó bằng cùng SĐT/Email)."""
     return fetch_all(
         """
         SELECT o.*,
                COALESCE((SELECT SUM(oi.quantity) FROM order_items oi WHERE oi.order_id = o.id), 0) AS item_count,
                COALESCE((SELECT MIN(oi.product_name_snapshot) FROM order_items oi WHERE oi.order_id = o.id), '') AS first_item
         FROM orders o
-        WHERE o.customer_id = %s
+        JOIN customers c ON c.id = %s
+        WHERE o.customer_id = c.id
+           OR (
+               o.customer_id IS NULL
+               AND (
+                   o.phone = c.phone
+                   OR (COALESCE(c.email, '') <> '' AND LOWER(o.email) = LOWER(c.email))
+               )
+           )
         ORDER BY o.created_at DESC, o.id DESC
         LIMIT 50
         """,

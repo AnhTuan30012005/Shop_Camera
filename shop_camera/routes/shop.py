@@ -25,6 +25,7 @@ from shop_camera.services.customers import (
     CustomerError,
     add_customer_address,
     authenticate_customer,
+    claim_guest_orders_for_customer,
     delete_customer_address,
     get_customer_by_id,
     list_customer_addresses,
@@ -423,6 +424,7 @@ def account_login():
     if form.validate_on_submit():
         try:
             cust = authenticate_customer(form.identifier.data or "", form.password.data or "")
+            claim_guest_orders_for_customer(cust["id"], cust["phone"], cust.get("email", ""))
             session["customer_user"] = {
                 "id": cust["id"],
                 "full_name": cust["full_name"],
@@ -487,6 +489,7 @@ def account_profile():
         session.pop("customer_user", None)
         return redirect(url_for("shop.account_login"))
 
+    claim_guest_orders_for_customer(customer["id"], customer["phone"], customer.get("email", ""))
     orders = list_customer_orders(customer["id"])
     addresses = list_customer_addresses(customer["id"])
     addr_form = CustomerAddressForm(

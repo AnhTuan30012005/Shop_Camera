@@ -1174,3 +1174,9 @@ def test_sepay_ipn_return_and_admin_confirm_routes(client, monkeypatch):
     )
     assert res_adm_pay.status_code == 200
     assert "Đã ghi nhận thanh toán đơn hàng thành công" in res_adm_pay.get_data(as_text=True)
+
+    # Password toggle & compact profile check
+    reg_html = client.get("/account/register").get_data(as_text=True)
+    assert reg_html.count('class="btn btn-outline-secondary password-toggle-btn"') == 2
+    login_html = client.get("/account/login").get_data(as_text=True)
+    assert 'class="btn btn-outline-secondary password-toggle-btn"' in login_html

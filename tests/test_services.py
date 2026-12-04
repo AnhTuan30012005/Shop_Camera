@@ -1032,3 +1032,19 @@ def test_sepay_signing_context_ipn_and_manual_confirm(app, monkeypatch):
         monkeypatch.setattr(sepay_svc, "get_conn", conn_manual)
         manual_res = sepay_svc.confirm_order_payment_manual(12, changed_by="admin")
         assert manual_res["payment_status"] == "paid"
+
+
+def test_claim_guest_orders_links_unowned_orders(monkeypatch):
+    import shop_camera.services.customers as cust_svc
+
+    captured = []
+
+    def fake_exec(sql, params=()):
+        captured.append((sql, params))
+        return 2
+
+    monkeypatch.setattr(cust_svc, "execute_sql", fake_exec)
+    claimed = cust_svc.claim_guest_orders_for_customer(15, "0388520391", "23t1080089@husc.edu.vn")
+    assert claimed == 2
+    assert captured and captured[0][1][0] == 15
+    assert "customer_id IS NULL" in captured[0][0]

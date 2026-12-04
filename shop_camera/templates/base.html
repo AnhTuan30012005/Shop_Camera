@@ -442,6 +442,21 @@
         if (e.key === "color-scheme") applyTheme(readStored());
     });
 })();
+document.addEventListener("click", function (ev) {
+    var btn = ev.target.closest(".password-toggle-btn");
+    if (!btn) return;
+    var group = btn.closest(".input-group");
+    var field = group ? group.querySelector("input") : null;
+    var icon = btn.querySelector("i");
+    if (!field) return;
+    var reveal = field.type === "password";
+    field.type = reveal ? "text" : "password";
+    if (icon) {
+        icon.className = reveal ? "bi bi-eye-slash" : "bi bi-eye";
+    }
+    btn.setAttribute("aria-pressed", reveal ? "true" : "false");
+    btn.setAttribute("aria-label", reveal ? "Ẩn mật khẩu" : "Hiện mật khẩu");
+});
 </script>
 {% block scripts %}{% endblock %}
 </body>

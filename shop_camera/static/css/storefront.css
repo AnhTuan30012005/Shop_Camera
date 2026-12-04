@@ -676,6 +676,29 @@ body {
     font-size: var(--text-base);
 }
 
+@media (min-width: 768px) {
+    .touch-btn {
+        min-height: 38px;
+    }
+
+    .touch-input {
+        min-height: 38px;
+        font-size: 0.9rem;
+    }
+}
+
+.sc-account-shell {
+    max-width: 1020px;
+    margin-inline: auto;
+}
+
+.password-toggle-btn {
+    min-width: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
 .sc-pagination .page-link {
     min-width: 40px;
     min-height: 40px;
@@ -1435,12 +1458,14 @@ body {
     color: var(--foreground) !important;
 }
 
-[data-bs-theme="dark"] .btn-outline-dark {
+[data-bs-theme="dark"] .btn-outline-dark,
+[data-bs-theme="dark"] .btn-outline-secondary {
     color: var(--foreground);
     border-color: var(--border);
 }
 
-[data-bs-theme="dark"] .btn-outline-dark:hover {
+[data-bs-theme="dark"] .btn-outline-dark:hover,
+[data-bs-theme="dark"] .btn-outline-secondary:hover {
     background-color: var(--muted);
     border-color: var(--foreground);
     color: var(--foreground);
