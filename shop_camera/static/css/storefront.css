@@ -569,13 +569,13 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 0.9rem;
+    padding: 2.35rem 0.75rem 0.85rem;
     overflow: hidden;
 }
 
 @media (min-width: 768px) {
     .product-card-media {
-        padding: 1.25rem;
+        padding: 2.6rem 1.25rem 1.15rem;
     }
 }
 
@@ -607,6 +607,7 @@ body {
     width: auto;
     height: auto;
     object-fit: contain;
+    mix-blend-mode: multiply;
     transition: transform 0.2s ease;
 }
 
@@ -619,6 +620,7 @@ body {
     top: 0.6rem;
     left: 0.6rem;
     right: 0.6rem;
+    z-index: 2;
     display: flex;
     justify-content: space-between;
     align-items: flex-start;
@@ -756,6 +758,7 @@ body {
 .detail-photo-stage img {
     max-height: 220px;
     object-fit: contain;
+    mix-blend-mode: multiply;
 }
 
 @media (min-width: 768px) {
