@@ -373,8 +373,8 @@
         <div class="col">
             <a href="{{ url_for('shop.product_detail', product_id=c.id) }}" class="sc-card p-2 p-md-3 d-flex flex-column text-decoration-none text-dark h-100">
                 {% if c.get('image_filename') %}
-                <div class="mb-2 bg-light rounded p-2 text-center" style="height: 110px; display:flex; align-items:center; justify-content:center;">
-                    <img src="{{ product_img_url(c.image_filename) }}" alt="{{ c.name }}" loading="lazy" style="max-height:92px; max-width:100%; object-fit:contain;">
+                <div class="mb-2 bg-light rounded p-2 text-center compatible-photo-stage" style="height: 110px; display:flex; align-items:center; justify-content:center;">
+                    <img src="{{ product_img_url(c.image_filename) }}" alt="{{ c.name }}" loading="lazy" style="max-height:92px; max-width:100%; object-fit:contain; mix-blend-mode: multiply;">
                 </div>
                 {% endif %}
                 <div class="small text-muted mb-1">{{ c.brand_name }} · Ngàm {{ c.mount_type }}</div>

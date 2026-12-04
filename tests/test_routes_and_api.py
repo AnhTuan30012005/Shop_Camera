@@ -111,6 +111,8 @@ def test_storefront_catalog_detail_compare(client, monkeypatch):
     assert "retail-trust-bar" not in html
     assert "Đánh giá thực tế từ khách hàng" in html
     assert "Chưa có đánh giá" in html
+    assert 'id="theme-toggle-btn"' in html
+    assert '<meta name="color-scheme" content="light dark">' in html
 
     res_detail = client.get("/products/1")
     assert res_detail.status_code == 200

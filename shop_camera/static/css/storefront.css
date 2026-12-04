@@ -3,20 +3,51 @@
  */
 
 :root {
-    --background: #ffffff;
-    --surface-gray: #f3f4f6;
-    --foreground: #0f172a;
-    --card: #ffffff;
-    --card-foreground: #0f172a;
-    --muted: #f3f4f6;
-    --muted-foreground: #64748b;
-    --border: #e2e8f0;
-    --input: #cbd5e1;
-    --primary: #18181b;
-    --primary-foreground: #ffffff;
-    --retail-red: #d70018;
-    --retail-red-hover: #b80014;
-    --retail-red-soft: #fef2f2;
+    color-scheme: light dark;
+    --background-light: #ffffff;
+    --background-dark: #0b0f17;
+    --surface-gray-light: #f3f4f6;
+    --surface-gray-dark: #131926;
+    --foreground-light: #0f172a;
+    --foreground-dark: #f8fafc;
+    --card-light: #ffffff;
+    --card-dark: #161d2b;
+    --muted-light: #f3f4f6;
+    --muted-dark: #1e293b;
+    --muted-fg-light: #64748b;
+    --muted-fg-dark: #94a3b8;
+    --border-light: #e2e8f0;
+    --border-dark: #273244;
+    --input-light: #cbd5e1;
+    --input-dark: #334155;
+    --primary-light: #18181b;
+    --primary-dark: #f8fafc;
+    --primary-fg-light: #ffffff;
+    --primary-fg-dark: #0f172a;
+    --red-light: #d70018;
+    --red-dark: #ef4444;
+    --red-hover-light: #b80014;
+    --red-hover-dark: #dc2626;
+    --red-soft-light: #fef2f2;
+    --red-soft-dark: rgba(239, 68, 68, 0.16);
+    --photo-stage-light: #f3f4f6;
+    --photo-stage-dark: #e6ebf2;
+
+    --background: var(--background-light);
+    --surface-gray: var(--surface-gray-light);
+    --foreground: var(--foreground-light);
+    --card: var(--card-light);
+    --card-foreground: var(--foreground-light);
+    --muted: var(--muted-light);
+    --muted-foreground: var(--muted-fg-light);
+    --border: var(--border-light);
+    --input: var(--input-light);
+    --primary: var(--primary-light);
+    --primary-foreground: var(--primary-fg-light);
+    --retail-red: var(--red-light);
+    --retail-red-hover: var(--red-hover-light);
+    --retail-red-soft: var(--red-soft-light);
+    --photo-stage: var(--photo-stage-light);
     --retail-amber: #d97706;
     --retail-amber-soft: #fffbeb;
     --retail-green: #15803d;
@@ -33,6 +64,74 @@
     --shadow-xs: none;
     --shadow-sm: none;
     --shadow-md: 0 12px 28px -8px rgba(15, 23, 42, 0.12);
+    accent-color: var(--retail-red);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+}
+
+@supports (color: light-dark(white, black)) {
+    :root {
+        --background: light-dark(var(--background-light), var(--background-dark));
+        --surface-gray: light-dark(var(--surface-gray-light), var(--surface-gray-dark));
+        --foreground: light-dark(var(--foreground-light), var(--foreground-dark));
+        --card: light-dark(var(--card-light), var(--card-dark));
+        --card-foreground: light-dark(var(--foreground-light), var(--foreground-dark));
+        --muted: light-dark(var(--muted-light), var(--muted-dark));
+        --muted-foreground: light-dark(var(--muted-fg-light), var(--muted-fg-dark));
+        --border: light-dark(var(--border-light), var(--border-dark));
+        --input: light-dark(var(--input-light), var(--input-dark));
+        --primary: light-dark(var(--primary-light), var(--primary-dark));
+        --primary-foreground: light-dark(var(--primary-fg-light), var(--primary-fg-dark));
+        --retail-red: light-dark(var(--red-light), var(--red-dark));
+        --retail-red-hover: light-dark(var(--red-hover-light), var(--red-hover-dark));
+        --retail-red-soft: light-dark(var(--red-soft-light), var(--red-soft-dark));
+        --photo-stage: light-dark(var(--photo-stage-light), var(--photo-stage-dark));
+    }
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-bs-theme="light"]) {
+        --background: var(--background-dark);
+        --surface-gray: var(--surface-gray-dark);
+        --foreground: var(--foreground-dark);
+        --card: var(--card-dark);
+        --card-foreground: var(--foreground-dark);
+        --muted: var(--muted-dark);
+        --muted-foreground: var(--muted-fg-dark);
+        --border: var(--border-dark);
+        --input: var(--input-dark);
+        --primary: var(--primary-dark);
+        --primary-foreground: var(--primary-fg-dark);
+        --retail-red: var(--red-dark);
+        --retail-red-hover: var(--red-hover-dark);
+        --retail-red-soft: var(--red-soft-dark);
+        --photo-stage: var(--photo-stage-dark);
+    }
+}
+
+:root[data-bs-theme="dark"] {
+    --background: var(--background-dark);
+    --surface-gray: var(--surface-gray-dark);
+    --foreground: var(--foreground-dark);
+    --card: var(--card-dark);
+    --card-foreground: var(--foreground-dark);
+    --muted: var(--muted-dark);
+    --muted-foreground: var(--muted-fg-dark);
+    --border: var(--border-dark);
+    --input: var(--input-dark);
+    --primary: var(--primary-dark);
+    --primary-foreground: var(--primary-fg-dark);
+    --retail-red: var(--red-dark);
+    --retail-red-hover: var(--red-hover-dark);
+    --retail-red-soft: var(--red-soft-dark);
+    --photo-stage: var(--photo-stage-dark);
+    --shadow-md: 0 12px 28px -8px rgba(0, 0, 0, 0.55);
 }
 
 *,
@@ -63,8 +162,9 @@ body {
     position: sticky;
     top: 0;
     z-index: 1030;
-    background-color: rgba(255, 255, 255, 0.96);
-    backdrop-filter: blur(8px);
+    background-color: var(--background);
+    background-color: color-mix(in srgb, var(--background) 92%, transparent);
+    backdrop-filter: blur(10px);
     color: var(--foreground);
     border-bottom: 1px solid var(--border);
 }
@@ -176,9 +276,9 @@ body {
 }
 
 .retail-search-input:focus {
-    background-color: #ffffff;
+    background-color: var(--card);
     border-color: var(--input);
-    outline: 2px solid rgba(215, 0, 24, 0.22);
+    outline: 2px solid rgba(215, 0, 24, 0.25);
     outline-offset: 1px;
 }
 
@@ -243,8 +343,9 @@ body {
     width: 44px;
     height: 44px;
     border-radius: 8px;
-    background: var(--muted);
+    background: var(--photo-stage);
     object-fit: contain;
+    mix-blend-mode: multiply;
     padding: 3px;
     flex-shrink: 0;
 }
@@ -265,7 +366,7 @@ body {
     padding: 0.45rem 0.85rem;
     border-radius: var(--radius-sm);
     background: transparent;
-    color: #334155;
+    color: var(--foreground);
     text-decoration: none;
     font-size: var(--text-sm);
     font-weight: 600;
@@ -275,10 +376,43 @@ body {
 }
 
 @media (max-width: 991.98px) {
+    .theme-toggle-btn {
+        width: 42px;
+        height: 42px;
+    }
+
     .header-action-pill {
         border-color: var(--border);
         background: var(--surface-gray);
         color: var(--foreground);
+    }
+}
+
+@media (max-width: 575.98px) {
+    .retail-brand {
+        font-size: 1rem;
+        gap: 0.45rem;
+    }
+
+    .retail-brand-mark {
+        width: 30px;
+        height: 30px;
+    }
+
+    .header-menu-btn {
+        width: 40px;
+        height: 40px;
+    }
+
+    .header-action-pill.d-lg-none {
+        min-height: 40px;
+        padding: 0.35rem 0.6rem;
+        font-size: 0.8rem;
+    }
+
+    .theme-toggle-btn {
+        width: 40px;
+        height: 40px;
     }
 }
 
@@ -297,7 +431,72 @@ body {
 .header-action-pill[aria-current="page"] {
     background: var(--retail-red-soft);
     color: var(--retail-red);
-    border-color: #fecaca;
+    border-color: rgba(215, 0, 24, 0.3);
+}
+
+.theme-toggle-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface-gray);
+    color: var(--foreground);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+@media (max-width: 991.98px) {
+    .theme-toggle-btn {
+        width: 42px;
+        height: 42px;
+    }
+}
+
+.theme-toggle-btn:hover {
+    border-color: var(--retail-red);
+    color: var(--retail-red);
+}
+
+.theme-icon-to-light {
+    display: none;
+}
+
+.theme-icon-to-dark {
+    display: inline-flex;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-bs-theme="light"]) .theme-icon-to-light {
+        display: inline-flex;
+    }
+
+    :root:not([data-bs-theme="light"]) .theme-icon-to-dark {
+        display: none;
+    }
+}
+
+:root[data-bs-theme="dark"] .theme-icon-to-light,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-icon-to-light {
+    display: inline-flex;
+}
+
+:root[data-bs-theme="dark"] .theme-icon-to-dark,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .theme-icon-to-dark {
+    display: none;
+}
+
+:root[data-bs-theme="light"] .theme-icon-to-light,
+:root:has(> head > meta[name="color-scheme"][content="light"]) .theme-icon-to-light {
+    display: none;
+}
+
+:root[data-bs-theme="light"] .theme-icon-to-dark,
+:root:has(> head > meta[name="color-scheme"][content="light"]) .theme-icon-to-dark {
+    display: inline-flex;
 }
 
 .header-count-badge {
@@ -488,6 +687,7 @@ body {
     justify-content: center;
     font-weight: 600;
     font-size: var(--text-sm);
+    background-color: var(--card);
     color: var(--foreground);
     border-color: var(--border);
 }
@@ -495,7 +695,7 @@ body {
 .sc-pagination .page-item.active .page-link {
     background-color: var(--primary);
     border-color: var(--primary);
-    color: #ffffff;
+    color: var(--primary-foreground);
 }
 
 .sc-pagination .page-link:hover {
@@ -511,7 +711,7 @@ body {
 .category-pill.active,
 .category-pill[aria-current="true"] {
     background: var(--primary);
-    color: #ffffff;
+    color: var(--primary-foreground);
     border-color: var(--primary);
 }
 
@@ -565,7 +765,7 @@ body {
 .product-card-media {
     position: relative;
     aspect-ratio: 1 / 1;
-    background: var(--surface-gray);
+    background: var(--photo-stage);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1044,7 +1244,7 @@ body {
     width: 40px;
     height: 40px;
     border-radius: 8px;
-    background: var(--surface-gray);
+    background: var(--photo-stage);
     object-fit: contain;
     padding: 3px;
     flex-shrink: 0;
@@ -1099,12 +1299,12 @@ body {
 .branch-stock-box {
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    background: #ffffff;
+    background: var(--card);
     overflow: hidden;
 }
 
 .branch-stock-header {
-    background: #f8fafc;
+    background: var(--surface-gray);
     padding: 0.55rem 0.9rem;
     border-bottom: 1px solid var(--border);
     font-weight: 700;
@@ -1119,12 +1319,16 @@ body {
     padding: 4px;
     border-radius: 8px;
     border: 1.5px solid var(--border);
-    background: #ffffff;
+    background: var(--photo-stage);
     cursor: pointer;
     transition: border-color 0.15s ease, transform 0.15s ease;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+}
+
+.gallery-thumb-btn img {
+    mix-blend-mode: multiply;
 }
 
 .gallery-thumb-btn:hover {
@@ -1186,6 +1390,50 @@ body {
 
 .cursor-pointer {
     cursor: pointer;
+}
+
+/* Dark Mode Surface & Bootstrap Utility Overrides */
+[data-bs-theme="dark"] .bg-light,
+[data-bs-theme="dark"] .bg-white {
+    background-color: var(--surface-gray) !important;
+    color: var(--foreground);
+}
+
+[data-bs-theme="dark"] .detail-photo-stage,
+[data-bs-theme="dark"] .compare-table th > div.bg-white,
+[data-bs-theme="dark"] .compatible-photo-stage {
+    background-color: var(--photo-stage) !important;
+}
+
+[data-bs-theme="dark"] .text-dark {
+    color: var(--foreground) !important;
+}
+
+[data-bs-theme="dark"] .btn-outline-dark {
+    color: var(--foreground);
+    border-color: var(--border);
+}
+
+[data-bs-theme="dark"] .btn-outline-dark:hover {
+    background-color: var(--muted);
+    border-color: var(--foreground);
+    color: var(--foreground);
+}
+
+[data-bs-theme="dark"] .table-light {
+    --bs-table-bg: var(--surface-gray);
+    --bs-table-color: var(--foreground);
+    --bs-table-border-color: var(--border);
+}
+
+[data-bs-theme="dark"] .gift-alert-panel {
+    background: rgba(127, 29, 29, 0.22);
+    border-color: rgba(239, 68, 68, 0.35);
+}
+
+[data-bs-theme="dark"] .gift-alert-header {
+    background: rgba(127, 29, 29, 0.45);
+    color: #fecaca;
 }
 
 @media (prefers-reduced-motion: reduce) {

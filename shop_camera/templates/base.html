@@ -3,6 +3,23 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <script>
+    (function () {
+        try {
+            var stored = localStorage.getItem("color-scheme");
+            var meta = document.querySelector('meta[name="color-scheme"]');
+            var mql = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+            var sysDark = mql ? mql.matches : false;
+            if (stored === "dark" || stored === "light") {
+                if (meta) meta.setAttribute("content", stored);
+                document.documentElement.setAttribute("data-bs-theme", stored);
+            } else {
+                document.documentElement.setAttribute("data-bs-theme", sysDark ? "dark" : "light");
+            }
+        } catch (e) {}
+    })();
+    </script>
     <title>{% block title %}Shop_Camera · Hệ thống Thiết bị Nhiếp ảnh Chính hãng &amp; Cũ Kiểm định{% endblock %}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -102,6 +119,15 @@
                     </a>
                     {% endif %}
                 </nav>
+
+                <button type="button"
+                        id="theme-toggle-btn"
+                        class="theme-toggle-btn flex-shrink-0"
+                        aria-label="Chuyển giao diện Sáng / Tối"
+                        title="Chuyển giao diện Sáng / Tối">
+                    <span class="theme-icon-to-dark" aria-hidden="true"><i class="bi bi-moon-stars"></i></span>
+                    <span class="theme-icon-to-light" aria-hidden="true"><i class="bi bi-sun-fill text-warning"></i></span>
+                </button>
             </div>
         </div>
     </div>
@@ -323,6 +349,70 @@
 
     document.addEventListener("click", function (e) {
         if (!root.contains(e.target)) hideResults();
+    });
+})();
+
+(function () {
+    var toggleBtn = document.getElementById("theme-toggle-btn");
+    var meta = document.querySelector('meta[name="color-scheme"]');
+    var mql = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+
+    function systemTheme() {
+        return (mql && mql.matches) ? "dark" : "light";
+    }
+
+    function readStored() {
+        try {
+            var v = localStorage.getItem("color-scheme");
+            return (v === "dark" || v === "light") ? v : null;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function applyTheme(stored) {
+        var resolved = stored || systemTheme();
+        if (meta) meta.setAttribute("content", stored || "light dark");
+        document.documentElement.setAttribute("data-bs-theme", resolved);
+        if (toggleBtn) {
+            var nextLabel = resolved === "dark" ? "Chuyển sang giao diện Sáng" : "Chuyển sang giao diện Tối";
+            toggleBtn.setAttribute("aria-label", nextLabel);
+            toggleBtn.setAttribute("title", nextLabel);
+            toggleBtn.setAttribute("aria-pressed", resolved === "dark" ? "true" : "false");
+        }
+    }
+
+    applyTheme(readStored());
+
+    if (toggleBtn) {
+        toggleBtn.addEventListener("click", function () {
+            var rendered = readStored() || systemTheme();
+            var target = rendered === "dark" ? "light" : "dark";
+            try {
+                if (target === systemTheme()) {
+                    localStorage.removeItem("color-scheme");
+                    applyTheme(null);
+                } else {
+                    localStorage.setItem("color-scheme", target);
+                    applyTheme(target);
+                }
+            } catch (e) {
+                if (meta) meta.setAttribute("content", target);
+                document.documentElement.setAttribute("data-bs-theme", target);
+            }
+        });
+    }
+
+    if (mql) {
+        var onSystemChange = function () {
+            if (!readStored()) applyTheme(null);
+        };
+        if (mql.addEventListener) mql.addEventListener("change", onSystemChange);
+        else if (mql.addListener) mql.addListener(onSystemChange);
+    }
+
+    window.addEventListener("storage", function (e) {
+        if (e.key === "color-scheme") applyTheme(readStored());
     });
 })();
 </script>
