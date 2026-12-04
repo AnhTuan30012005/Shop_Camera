@@ -1213,3 +1213,83 @@ def test_sepay_ipn_return_and_admin_confirm_routes(client, monkeypatch):
     assert "<th>Thời gian</th>" in adm_orders_html
     assert "04/12/2026 23:05" in adm_orders_html
     assert "Đã giữ máy (1)" in adm_orders_html
+
+
+def test_buy_now_pii_masking_and_payment_switch_routes(client, monkeypatch):
+    _patch_catalog(monkeypatch)
+    monkeypatch.setattr(shop_routes, "get_product_detail", lambda pid: {"product": SAMPLE_PRODUCT, "variants": []})
+
+    # Mua ngay -> chuyển thẳng sang /checkout
+    res_buy = client.post("/cart/add/1", data={"quantity": 1, "intent": "buy_now"})
+    assert res_buy.status_code == 302
+    assert res_buy.headers["Location"].endswith("/checkout")
+
+    # /orders/track & /orders/<code> che PII khi chưa xác thực, mở khóa khi ?verify_phone=5678
+    sample_order = {
+        "id": 77,
+        "order_code": "CAM-2026-MASK",
+        "customer_name": "Nguyễn Văn An",
+        "phone": "0912345678",
+        "email": "an@example.com",
+        "delivery_method": "ship",
+        "shipping_province": "Thành phố Huế",
+        "shipping_ward": "Phường Thuận Hóa",
+        "shipping_street": "149 Phan Bội Châu",
+        "shipping_address": "149 Phan Bội Châu, Phường Thuận Hóa, Thành phố Huế",
+        "shipping_fee": 0,
+        "total_amount": 52_900_000,
+        "deposit_amount": 0,
+        "payment_method": "bank_transfer",
+        "payment_status": "unpaid",
+        "status": "Chờ xác nhận",
+        "item_count": 1,
+        "first_item": "Sony Alpha A7 IV Body",
+        "created_at": None,
+    }
+    monkeypatch.setattr(shop_routes, "lookup_orders", lambda q: [sample_order])
+    track_html = client.get("/orders/track?q=0912345678").get_data(as_text=True)
+    assert "091****678" in track_html
+    assert "149 Phan Bội Châu" not in track_html
+    assert "Phường Thuận Hóa" in track_html
+
+    monkeypatch.setattr(
+        shop_routes,
+        "get_order_detail",
+        lambda **kw: {"order": sample_order, "items": [], "history": [], "warranties": []},
+    )
+    masked_detail = client.get("/orders/CAM-2026-MASK").get_data(as_text=True)
+    assert "149 Phan Bội Châu" not in masked_detail
+    assert "091****678" in masked_detail
+
+    unlocked_detail = client.get("/orders/CAM-2026-MASK?verify_phone=5678").get_data(as_text=True)
+    assert "149 Phan Bội Châu" in unlocked_detail
+    assert "0912345678" in unlocked_detail
+
+    # Đổi phương thức thanh toán sau khi đã xác thực session
+    monkeypatch.setattr(
+        shop_routes,
+        "switch_unpaid_order_payment_method",
+        lambda **kw: {"order_code": "CAM-2026-MASK", "payment_method": kw["new_payment_method"]},
+    )
+    res_sw = client.post(
+        "/orders/CAM-2026-MASK/payment-method",
+        data={"new_payment_method": "cod"},
+        follow_redirects=True,
+    )
+    assert res_sw.status_code == 200
+    assert "COD" in res_sw.get_data(as_text=True)
+
+    # REST API che PII khi không có X-API-Key
+    monkeypatch.setattr(
+        api_routes,
+        "get_order_detail",
+        lambda **kw: {"order": sample_order, "items": [], "history": [], "warranties": []},
+    )
+    api_public = client.get("/api/v1/orders/CAM-2026-MASK").get_json()
+    assert api_public["order"]["pii_masked"] is True
+    assert api_public["order"]["phone"] == "091****678"
+    assert "149 Phan Bội Châu" not in api_public["order"]["shipping_address"]
+
+    api_auth = client.get("/api/v1/orders/CAM-2026-MASK", headers={"X-API-Key": "test-api-key"}).get_json()
+    assert api_auth["order"]["phone"] == "0912345678"
+    assert "149 Phan Bội Châu" in api_auth["order"]["shipping_address"]

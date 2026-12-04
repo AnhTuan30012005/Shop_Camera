@@ -38,7 +38,11 @@ from shop_camera.services.orders import (
     cancel_customer_order,
     create_order,
     get_order_detail,
+    is_order_owner_verified,
     lookup_orders,
+    mask_phone,
+    present_order_for_viewer,
+    switch_unpaid_order_payment_method,
 )
 from shop_camera.services.sepay import build_sepay_payment_context
 from shop_camera.services.warranty import (
@@ -257,6 +261,9 @@ def add_to_cart(product_id: int):
         _save_session_cart(cart)
         flash(f"Đã thêm {added} × {product['name']}{label} vào giỏ hàng.", "success")
 
+    intent = (request.form.get("intent") or "cart").strip()
+    if intent == "buy_now" and (added > 0 or current_qty > 0):
+        return redirect(url_for("shop.checkout"))
     return redirect(request.referrer or url_for("shop.product_list"))
 
 
@@ -384,6 +391,10 @@ def checkout():
             return render_template("checkout.html", form=form, cart=cart_data, saved_addresses=saved_addresses)
 
         session.pop("cart", None)
+        recent = list(session.get("recent_orders") or [])
+        if order["order_code"] not in recent:
+            recent.append(order["order_code"])
+        session["recent_orders"] = recent[-10:]
         flash(f"Đặt hàng thành công! Mã đơn hàng của bạn là {order['order_code']}.", "success")
         return redirect(url_for("shop.order_confirmation", order_code=order["order_code"]))
 
@@ -392,9 +403,22 @@ def checkout():
 
 @shop_bp.route("/orders/track")
 def track_order():
-    """Trang tra cứu & theo dõi trạng thái đơn hàng dành cho khách hàng."""
+    """Trang tra cứu & theo dõi trạng thái đơn hàng dành cho khách hàng (che PII khi chưa xác thực)."""
     q = request.args.get("q", "").strip()
-    orders = lookup_orders(q) if q else []
+    raw_orders = lookup_orders(q) if q else []
+    cust_user = session.get("customer_user")
+    trusted_codes = list(session.get("recent_orders") or []) + list(session.get("verified_orders") or [])
+    orders = [
+        present_order_for_viewer(
+            o,
+            verified=is_order_owner_verified(
+                o,
+                customer_user=cust_user,
+                recent_orders=trusted_codes,
+            ),
+        )
+        for o in raw_orders
+    ]
     return render_template("track_order.html", q=q, orders=orders)
 
 
@@ -563,22 +587,66 @@ def account_delete_address(addr_id: int):
 
 @shop_bp.route("/orders/<order_code>")
 def order_confirmation(order_code: str):
-    """Trang biên nhận xác nhận đơn hàng cho khách hàng."""
+    """Trang biên nhận xác nhận đơn hàng cho khách hàng (che PII nếu xem từ trình duyệt lạ)."""
     detail = get_order_detail(order_code=order_code)
     if not detail:
         abort(404, description=f"Không tìm thấy đơn hàng {order_code}.")
+    raw_order = detail["order"]
+    verify_phone = request.args.get("verify_phone", "").strip()
+    cust_user = session.get("customer_user")
+    trusted_codes = list(session.get("recent_orders") or []) + list(session.get("verified_orders") or [])
+    verified = is_order_owner_verified(
+        raw_order,
+        customer_user=cust_user,
+        recent_orders=trusted_codes,
+        verify_phone=verify_phone,
+    )
+    if verify_phone:
+        if verified:
+            ver_list = list(session.get("verified_orders") or [])
+            if raw_order["order_code"] not in ver_list:
+                ver_list.append(raw_order["order_code"])
+                session["verified_orders"] = ver_list[-10:]
+        else:
+            flash("Số điện thoại / 4 số cuối xác thực chưa khớp với đơn hàng này.", "warning")
+
     sepay_ctx = build_sepay_payment_context(
-        detail["order"],
+        raw_order,
         request_base_url=request.url_root.rstrip("/"),
     )
+    order_view = present_order_for_viewer(raw_order, verified=verified)
     return render_template(
         "order_success.html",
-        order=detail["order"],
+        order=order_view,
+        is_verified=verified,
+        masked_phone_hint=mask_phone(raw_order.get("phone")),
         items=detail["items"],
         history=detail["history"],
         warranties=detail["warranties"],
         sepay=sepay_ctx,
     )
+
+
+@shop_bp.route("/orders/<order_code>/payment-method", methods=["POST"])
+def switch_payment_method(order_code: str):
+    """Cho phép khách chuyển đổi qua lại COD <-> Chuyển khoản khi đơn còn Chờ xác nhận và chưa thanh toán."""
+    new_method = (request.form.get("new_payment_method") or "").strip()
+    confirm_phone = (request.form.get("confirm_phone") or "").strip()
+    cust_user = session.get("customer_user")
+    trusted_codes = list(session.get("recent_orders") or []) + list(session.get("verified_orders") or [])
+    try:
+        updated = switch_unpaid_order_payment_method(
+            order_code=order_code,
+            new_payment_method=new_method,
+            phone=confirm_phone,
+            customer_id=cust_user["id"] if cust_user else None,
+            trusted_session=order_code.strip().upper() in trusted_codes,
+        )
+        lbl = "Thanh toán khi nhận hàng (COD)" if updated["payment_method"] == "cod" else "Chuyển khoản / Quét QR SePay"
+        flash(f"Đã chuyển phương thức thanh toán đơn {updated['order_code']} sang {lbl}.", "success")
+    except OrderError as exc:
+        flash(str(exc), "danger")
+    return redirect(url_for("shop.order_confirmation", order_code=order_code))
 
 
 @shop_bp.route("/payments/sepay/return")

@@ -1048,3 +1048,90 @@ def test_claim_guest_orders_links_unowned_orders(monkeypatch):
     assert claimed == 2
     assert captured and captured[0][1][0] == 15
     assert "customer_id IS NULL" in captured[0][0]
+
+
+def test_pii_masking_and_switch_payment_method_guards(app, monkeypatch):
+    assert order_svc.mask_person_name("Nguyễn Văn Tuấn") == "Nguyễn *** Tuấn"
+    assert order_svc.mask_phone("0388520391") == "038****391"
+    masked = order_svc.present_order_for_viewer(
+        {
+            "order_code": "CAM-1",
+            "customer_name": "Nguyễn Văn Tuấn",
+            "phone": "0388520391",
+            "email": "a@b.vn",
+            "delivery_method": "ship",
+            "shipping_province": "Thành phố Huế",
+            "shipping_ward": "Phường Thuận Hóa",
+            "shipping_street": "149 Phan Bội Châu",
+            "shipping_address": "149 Phan Bội Châu, Phường Thuận Hóa, Thành phố Huế",
+        },
+        verified=False,
+    )
+    assert masked["pii_masked"] is True
+    assert "149 Phan Bội Châu" not in masked["shipping_address"]
+    assert "Phường Thuận Hóa" in masked["shipping_address"]
+    assert masked["email"] == ""
+
+    assert order_svc.is_order_owner_verified(
+        {"order_code": "CAM-1", "phone": "0388520391", "customer_id": 5},
+        verify_phone="0391",
+    )
+    assert not order_svc.is_order_owner_verified(
+        {"order_code": "CAM-1", "phone": "0388520391", "customer_id": 5},
+        verify_phone="9999",
+    )
+
+    # Reject deposit_store -> cod
+    cur_dep = _FakeCursor(
+        [
+            {
+                "id": 21,
+                "order_code": "CAM-DEP",
+                "status": "Chờ xác nhận",
+                "payment_status": "unpaid",
+                "payment_method": "deposit_store",
+                "phone": "0912345678",
+            }
+        ]
+    )
+
+    @contextmanager
+    def conn_dep():
+        yield _FakeConn(cur_dep)
+
+    monkeypatch.setattr(order_svc, "get_conn", conn_dep)
+    with app.app_context():
+        with pytest.raises(order_svc.OrderError, match="đặt cọc"):
+            order_svc.switch_unpaid_order_payment_method(
+                order_code="CAM-DEP",
+                new_payment_method="cod",
+                trusted_session=True,
+            )
+
+        # Allow bank_transfer -> cod
+        cur_ok = _FakeCursor(
+            [
+                {
+                    "id": 22,
+                    "order_code": "CAM-BT",
+                    "status": "Chờ xác nhận",
+                    "payment_status": "unpaid",
+                    "payment_method": "bank_transfer",
+                    "phone": "0912345678",
+                },
+                {"id": 22, "order_code": "CAM-BT", "payment_method": "cod", "deposit_amount": 0},
+                None,
+            ]
+        )
+
+        @contextmanager
+        def conn_ok():
+            yield _FakeConn(cur_ok)
+
+        monkeypatch.setattr(order_svc, "get_conn", conn_ok)
+        switched = order_svc.switch_unpaid_order_payment_method(
+            order_code="CAM-BT",
+            new_payment_method="cod",
+            phone="0912345678",
+        )
+        assert switched["payment_method"] == "cod"

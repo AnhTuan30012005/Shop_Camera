@@ -15,10 +15,21 @@
             {% elif pay_status == 'partial' %}
             <span class="sc-badge sc-badge-blue"><i class="bi bi-coin me-1"></i>Đã nhận tiền cọc ({{ order.get('paid_amount', 0) | vnd }})</span>
             {% else %}
-            <span class="sc-badge bg-warning-subtle text-dark">Chưa thanh toán</span>
+            <span class="sc-badge sc-badge-amber">Chưa thanh toán</span>
             {% endif %}
         </div>
     </div>
+
+    {% if order.get('pii_masked') %}
+    <div class="alert alert-light border small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <span><i class="bi bi-shield-lock text-danger me-1"></i>Họ tên, SĐT và số nhà được che ở chế độ tra cứu công khai.</span>
+        <form method="GET" action="{{ url_for('shop.order_confirmation', order_code=order.order_code) }}" class="d-flex gap-2 align-items-center">
+            <input type="text" name="verify_phone" class="form-control form-control-sm" style="width: 190px;"
+                   placeholder="Nhập SĐT hoặc 4 số cuối..." aria-label="Xác thực SĐT để xem địa chỉ đầy đủ" required>
+            <button type="submit" class="btn btn-sm btn-outline-dark text-nowrap">Xem chi tiết</button>
+        </form>
+    </div>
+    {% endif %}
 
     <div class="row g-3 mb-4 bg-light p-3 rounded-3 border">
         <div class="col-md-4"><small class="text-muted d-block">Khách hàng</small><strong>{{ order.customer_name }}</strong> ({{ order.phone }})</div>
@@ -147,6 +158,35 @@
     </div>
     {% endif %}
 
+    {% if order.status == 'Chờ xác nhận' and order.get('payment_status', 'unpaid') == 'unpaid' and order.get('payment_method') in ('cod', 'bank_transfer') %}
+    <div class="mt-4 pt-4 border-top">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div>
+                <h2 class="h6 fw-bold mb-1">Đổi phương thức thanh toán</h2>
+                <p class="small text-muted mb-0">
+                    {% if order.payment_method == 'bank_transfer' %}
+                    Chưa tiện chuyển khoản ngay? Bạn có thể chuyển sang thanh toán khi nhận hàng (COD).
+                    {% else %}
+                    Muốn thanh toán trước qua QR / cổng SePay? Chuyển sang chuyển khoản trực tuyến ngay.
+                    {% endif %}
+                </p>
+            </div>
+            <form method="POST" action="{{ url_for('shop.switch_payment_method', order_code=order.order_code) }}" class="d-flex flex-wrap gap-2 align-items-center">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="new_payment_method" value="{{ 'cod' if order.payment_method == 'bank_transfer' else 'bank_transfer' }}">
+                {% if not is_verified %}
+                <input type="text" name="confirm_phone" class="form-control form-control-sm" style="width: 170px;"
+                       placeholder="Nhập lại SĐT đặt hàng..." required>
+                {% endif %}
+                <button type="submit" class="btn btn-outline-dark btn-sm touch-btn px-3">
+                    <i class="bi bi-arrow-left-right me-1"></i>
+                    {{ 'Đổi sang COD' if order.payment_method == 'bank_transfer' else 'Đổi sang Chuyển khoản / SePay' }}
+                </button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
     {% if order.status == 'Chờ xác nhận' %}
     <div class="mt-4 pt-4 border-top">
         <h2 class="h6 fw-bold text-danger mb-2">Khách hàng tự hủy đơn (hoàn trả tồn kho &amp; Serial)</h2>
@@ -156,7 +196,7 @@
                 <input type="text"
                        name="confirm_phone"
                        class="form-control touch-input"
-                       placeholder="Nhập lại SĐT đặt hàng ({{ order.phone[:3] }}****{{ order.phone[-3:] if order.phone|length >= 6 else '' }}) để xác nhận hủy..."
+                       placeholder="Nhập lại SĐT đặt hàng ({{ masked_phone_hint if masked_phone_hint is defined else order.phone }}) để xác nhận hủy..."
                        required>
             </div>
             <div class="col-md-5 d-grid">

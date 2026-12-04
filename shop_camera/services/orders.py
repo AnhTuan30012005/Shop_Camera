@@ -357,6 +357,157 @@ def cancel_customer_order(
     )
 
 
+def mask_person_name(name: str | None) -> str:
+    """Che một phần họ tên khi hiển thị tra cứu công khai."""
+    parts = [p for p in str(name or "").strip().split() if p]
+    if not parts:
+        return "***"
+    if len(parts) == 1:
+        w = parts[0]
+        return (w[0] + "***") if len(w) > 1 else "***"
+    if len(parts) == 2:
+        return f"{parts[0]} {parts[1][0]}***"
+    return f"{parts[0]} {'*** ' * (len(parts) - 2)}{parts[-1]}"
+
+
+def mask_phone(phone: str | None) -> str:
+    """Che phần giữa số điện thoại (ví dụ: 038****391)."""
+    clean = str(phone or "").strip()
+    if len(clean) >= 7:
+        return f"{clean[:3]}****{clean[-3:]}"
+    if len(clean) >= 4:
+        return f"{clean[0]}***{clean[-2:]}"
+    return "****"
+
+
+def mask_shipping_address(order: dict[str, Any]) -> str:
+    """Che số nhà/tên đường cụ thể khi chưa xác thực chủ đơn; giữ tên Phường/Tỉnh."""
+    if order.get("delivery_method") == "pickup":
+        return str(order.get("shipping_address") or "Nhận tại cửa hàng")
+    ward = str(order.get("shipping_ward") or "").strip()
+    prov = str(order.get("shipping_province") or "").strip()
+    if ward and prov:
+        return f"***, {ward}, {prov}"
+    raw = str(order.get("shipping_address") or "").strip()
+    if "," in raw:
+        _, rest = raw.split(",", 1)
+        return f"***, {rest.strip()}"
+    return "*** (địa chỉ chi tiết được ẩn ở chế độ công khai)"
+
+
+def is_order_owner_verified(
+    order: dict[str, Any],
+    *,
+    customer_user: dict[str, Any] | None = None,
+    recent_orders: list[str] | None = None,
+    verify_phone: str = "",
+) -> bool:
+    """Kiểm tra người xem có quyền xem đầy đủ PII của đơn hàng hay không."""
+    order_code = str(order.get("order_code") or "").strip()
+    order_phone = str(order.get("phone") or "").strip()
+    if customer_user:
+        if order.get("customer_id") is not None and order.get("customer_id") == customer_user.get("id"):
+            return True
+        if order_phone and order_phone == str(customer_user.get("phone") or "").strip():
+            return True
+    if order_code and order_code in (recent_orders or []):
+        return True
+    vphone = (verify_phone or "").strip()
+    if vphone and order_phone:
+        if vphone == order_phone:
+            return True
+        if len(vphone) == 4 and order_phone.endswith(vphone):
+            return True
+    return False
+
+
+def present_order_for_viewer(
+    order: dict[str, Any],
+    *,
+    verified: bool,
+) -> dict[str, Any]:
+    """Chuẩn bị bản sao đơn hàng để render UI hoặc JSON an toàn theo mức xác thực."""
+    view = dict(order)
+    if verified:
+        view["pii_masked"] = False
+        return view
+    view["customer_name"] = mask_person_name(order.get("customer_name"))
+    view["phone"] = mask_phone(order.get("phone"))
+    view["email"] = ""
+    view["shipping_street"] = ""
+    view["shipping_address"] = mask_shipping_address(order)
+    view["pii_masked"] = True
+    return view
+
+
+def switch_unpaid_order_payment_method(
+    *,
+    order_code: str,
+    new_payment_method: str,
+    phone: str = "",
+    customer_id: int | None = None,
+    trusted_session: bool = False,
+) -> dict[str, Any]:
+    """Cho phép chuyển đổi COD <-> Chuyển khoản khi đơn còn Chờ xác nhận và chưa thanh toán."""
+    clean_code = (order_code or "").strip().upper()
+    target_method = (new_payment_method or "").strip()
+    if target_method not in ("cod", "bank_transfer"):
+        raise OrderError("Chỉ hỗ trợ chuyển đổi qua lại giữa COD và Chuyển khoản ngân hàng.")
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute("SELECT * FROM orders WHERE order_code = %s FOR UPDATE", (clean_code,))
+            order = cur.fetchone()
+            if not order:
+                raise OrderError(f"Không tìm thấy đơn hàng {order_code}.")
+            if order["status"] != "Chờ xác nhận":
+                raise OrderError("Chỉ đổi được phương thức thanh toán khi đơn còn ở trạng thái 'Chờ xác nhận'.")
+            if (order.get("payment_status") or "unpaid") != "unpaid":
+                raise OrderError("Đơn hàng đã phát sinh thanh toán, không thể đổi phương thức.")
+            if order.get("payment_method") == "deposit_store":
+                raise OrderError("Đơn đặt cọc giữ máy tại quầy không thể chuyển sang COD miễn cọc.")
+
+            clean_phone = (phone or "").strip()
+            owner_match = bool(
+                trusted_session
+                or (customer_id is not None and order.get("customer_id") == customer_id)
+                or (clean_phone and clean_phone == str(order.get("phone") or "").strip())
+            )
+            if not owner_match:
+                raise OrderError("Vui lòng nhập đúng số điện thoại đặt hàng để đổi phương thức thanh toán.")
+
+            if order.get("payment_method") == target_method:
+                return dict(order)
+
+            cur.execute(
+                """
+                UPDATE orders
+                SET payment_method = %s, deposit_amount = 0, updated_at = NOW()
+                WHERE id = %s
+                RETURNING *
+                """,
+                (target_method, order["id"]),
+            )
+            updated = cur.fetchone()
+            label = (
+                "Thanh toán khi nhận hàng (COD)"
+                if target_method == "cod"
+                else "Chuyển khoản ngân hàng / SePay"
+            )
+            cur.execute(
+                """
+                INSERT INTO order_status_history (order_id, status, note, changed_by)
+                VALUES (%s, %s, %s, 'customer')
+                """,
+                (
+                    order["id"],
+                    order["status"],
+                    f"Khách hàng đổi phương thức thanh toán sang: {label}",
+                ),
+            )
+            return dict(updated)
+
+
 def list_orders(
     *,
     status_tab: str = "all",

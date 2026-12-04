@@ -1,5 +1,6 @@
 """Blueprint REST API v1 (/api/v1/...) & Tài liệu Swagger OpenAPI (/api/docs)."""
 
+import hmac
 from functools import wraps
 
 from flask import Blueprint, current_app, jsonify, render_template, request, url_for
@@ -23,6 +24,9 @@ from shop_camera.services.orders import (
     OrderError,
     create_order,
     get_order_detail,
+    mask_person_name,
+    mask_phone,
+    present_order_for_viewer,
     transition_order_status,
 )
 from shop_camera.services.sepay import SepayError, process_sepay_ipn
@@ -247,10 +251,25 @@ def api_create_order():
 
 @api_bp.route("/api/v1/orders/<order_code>")
 def api_order_detail(order_code: str):
-    """Tra cứu chi tiết đơn hàng theo mã đơn."""
+    """Tra cứu chi tiết đơn hàng theo mã đơn (che PII nếu không có X-API-Key)."""
     detail = get_order_detail(order_code=order_code)
     if not detail:
         return jsonify({"error": f"Không tìm thấy đơn hàng {order_code}."}), 404
+    provided = request.headers.get("X-API-Key", "")
+    expected = current_app.config.get("ADMIN_API_KEY", "")
+    is_admin_api = bool(provided and expected and hmac.compare_digest(provided.encode("utf-8"), expected.encode("utf-8")))
+    if not is_admin_api:
+        safe_detail = dict(detail)
+        safe_detail["order"] = present_order_for_viewer(detail["order"], verified=False)
+        safe_detail["warranties"] = [
+            {
+                **w,
+                "customer_name": mask_person_name(w.get("customer_name")),
+                "customer_phone": mask_phone(w.get("customer_phone")),
+            }
+            for w in (detail.get("warranties") or [])
+        ]
+        return jsonify(safe_detail)
     return jsonify(detail)
 
 

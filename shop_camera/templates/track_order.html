@@ -32,7 +32,12 @@
     </form>
 
     {% if q %}
-        <h2 class="h6 fw-bold mb-3">Kết quả tìm kiếm ({{ orders|length }})</h2>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <h2 class="h6 fw-bold mb-0">Kết quả tìm kiếm ({{ orders|length }})</h2>
+            {% if orders and orders[0].get('pii_masked') %}
+            <span class="small text-muted"><i class="bi bi-shield-lock text-danger me-1"></i>SĐT &amp; số nhà được che để bảo vệ thông tin cá nhân</span>
+            {% endif %}
+        </div>
         {% if orders %}
         <div class="d-grid gap-3">
             {% for o in orders %}
