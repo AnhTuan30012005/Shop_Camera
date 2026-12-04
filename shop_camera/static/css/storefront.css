@@ -159,12 +159,9 @@ body {
  * Minimal Canon-Style White Header
  * ------------------------------------------------------------------------- */
 .retail-header {
-    position: sticky;
-    top: 0;
+    position: relative;
     z-index: 1030;
     background-color: var(--background);
-    background-color: color-mix(in srgb, var(--background) 92%, transparent);
-    backdrop-filter: blur(10px);
     color: var(--foreground);
     border-bottom: 1px solid var(--border);
 }
@@ -1382,6 +1379,35 @@ body {
 .video-poster-trigger:hover .video-play-circle {
     transform: scale(1.06);
     background: var(--retail-red-hover);
+}
+
+/* Horizontal Filter Toolbar (replaces dead-space left sidebar) */
+.catalog-filter-toolbar {
+    background-color: var(--surface-gray);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.75rem 1rem;
+}
+
+.catalog-filter-toolbar .form-select,
+.catalog-filter-toolbar .form-control {
+    font-size: var(--text-sm);
+    min-height: 38px;
+    border-color: var(--border);
+}
+
+.card-cta-outline {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--foreground);
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.card-cta-outline:hover,
+.card-cta-outline:focus-visible {
+    background-color: var(--retail-red);
+    border-color: var(--retail-red);
+    color: #ffffff;
 }
 
 .min-w-0 {

@@ -110,7 +110,9 @@ def test_storefront_catalog_detail_compare(client, monkeypatch):
     assert "Đăng nhập Admin" not in html
     assert "retail-trust-bar" not in html
     assert "Đánh giá thực tế từ khách hàng" in html
-    assert "Chưa có đánh giá" in html
+    assert "catalog-filter-toolbar" in html
+    assert "card-cta-outline" in html
+    assert "retail-service-card" not in html
     assert 'id="theme-toggle-btn"' in html
     assert '<meta name="color-scheme" content="light dark">' in html
 

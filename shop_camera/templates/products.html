@@ -100,12 +100,8 @@ filters.price_range else 0) %}
 <!-- Compact Category Rail + Expandable Menu -->
 <section class="mb-2 mb-md-3" aria-label="Danh mục thiết bị">
     <div class="d-flex align-items-center gap-2">
-        <button class="btn category-expand-btn flex-shrink-0"
-                type="button"
-                data-bs-toggle="collapse"
-                data-bs-target="#allCategoriesCollapse"
-                aria-expanded="false"
-                aria-controls="allCategoriesCollapse">
+        <button class="btn category-expand-btn flex-shrink-0" type="button" data-bs-toggle="collapse"
+            data-bs-target="#allCategoriesCollapse" aria-expanded="false" aria-controls="allCategoriesCollapse">
             <i class="bi bi-grid"></i>
             <span>Danh mục ({{ categories|length }})</span>
             <i class="bi bi-chevron-down small"></i>
@@ -129,14 +125,14 @@ filters.price_range else 0) %}
                 Máy cũ
             </a>
             {% if filters.category and filters.category not in top_slugs %}
-                {% for c in categories if c.slug == filters.category %}
-                <a href="{{ url_for('shop.product_list', category=c.slug) }}"
-                   class="category-pill active"
-                   aria-current="true">
-                    <span>{{ c.name }}</span>
-                    {% if c.get('product_count') %}<small class="opacity-75 tabular-nums">({{ c.product_count }})</small>{% endif %}
-                </a>
-                {% endfor %}
+            {% for c in categories if c.slug == filters.category %}
+            <a href="{{ url_for('shop.product_list', category=c.slug) }}" class="category-pill active"
+                aria-current="true">
+                <span>{{ c.name }}</span>
+                {% if c.get('product_count') %}<small class="opacity-75 tabular-nums">({{ c.product_count }})</small>{%
+                endif %}
+            </a>
+            {% endfor %}
             {% endif %}
             {% for c in top_categories %}
             <a href="{{ url_for('shop.product_list', category=c.slug) }}"
@@ -214,21 +210,66 @@ filters.price_range else 0) %}
     </div>
 </div>
 
-<div class="row g-3 align-items-start">
-    <!-- Desktop Collapsible Filter Sidebar -->
-    <aside class="col-lg-3 d-none d-lg-block">
-        <div class="sc-card p-3">
-            <div class="d-flex justify-content-between align-items-center mb-3">
-                <h2 class="h6 fw-bold mb-0"><i class="bi bi-sliders me-1 text-danger"></i>Bộ lọc kỹ thuật</h2>
-                <a href="{{ url_for('shop.product_list') }}" class="small text-decoration-none text-muted">Đặt lại</a>
-            </div>
-            {{ render_filter_form("filter", is_mobile=False) }}
+<!-- Desktop Horizontal Filter Toolbar (full width, zero sidebar whitespace) -->
+<section class="catalog-filter-toolbar d-none d-lg-block mb-3" aria-label="Bộ lọc thiết bị">
+    <form method="GET" action="{{ url_for('shop.product_list') }}" class="row g-2 align-items-center">
+        {% if filters.q %}<input type="hidden" name="q" value="{{ filters.q }}">{% endif %}
+        {% if filters.category %}<input type="hidden" name="category" value="{{ filters.category }}">{% endif %}
+        <div class="col-lg-2">
+            <select name="brand" class="form-select" aria-label="Lọc theo thương hiệu" onchange="this.form.submit()">
+                <option value="">Tất cả hãng</option>
+                {% for b in brands %}
+                <option value="{{ b.slug }}" {% if filters.brand==b.slug %}selected{% endif %}>{{ b.name }}</option>
+                {% endfor %}
+            </select>
         </div>
-    </aside>
+        <div class="col-lg-2">
+            <select name="mount" class="form-select" aria-label="Lọc theo ngàm ống kính" onchange="this.form.submit()">
+                <option value="">Tất cả ngàm</option>
+                {% for m in mounts %}
+                <option value="{{ m }}" {% if filters.mount==m %}selected{% endif %}>Ngàm {{ m }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-lg-2">
+            <select name="origin" class="form-select" aria-label="Lọc theo nguồn hàng" onchange="this.form.submit()">
+                <option value="">Mọi nguồn hàng</option>
+                <option value="official_new" {% if filters.get('origin')=='official_new' %}selected{% endif %}>Chính hãng Mới</option>
+                <option value="imported_new" {% if filters.get('origin')=='imported_new' %}selected{% endif %}>Nhập khẩu Mới</option>
+                <option value="used" {% if filters.get('origin')=='used' %}selected{% endif %}>Máy cũ kiểm định</option>
+            </select>
+        </div>
+        <div class="col-lg-2">
+            <select name="price_range" class="form-select" aria-label="Lọc theo mức giá" onchange="this.form.submit()">
+                <option value="">Mọi mức giá</option>
+                <option value="under_15m" {% if filters.price_range=='under_15m' %}selected{% endif %}>Dưới 15 triệu</option>
+                <option value="15m_to_40m" {% if filters.price_range=='15m_to_40m' %}selected{% endif %}>15 - 40 triệu</option>
+                <option value="over_40m" {% if filters.price_range=='over_40m' %}selected{% endif %}>Trên 40 triệu</option>
+            </select>
+        </div>
+        <div class="col-lg-2">
+            <select name="sort" class="form-select" aria-label="Sắp xếp sản phẩm" onchange="this.form.submit()">
+                <option value="newest" {% if filters.sort=='newest' %}selected{% endif %}>Mới cập nhật</option>
+                <option value="price_asc" {% if filters.sort=='price_asc' %}selected{% endif %}>Giá tăng dần</option>
+                <option value="price_desc" {% if filters.sort=='price_desc' %}selected{% endif %}>Giá giảm dần</option>
+            </select>
+        </div>
+        <div class="col-lg-2 d-flex align-items-center justify-content-end gap-2">
+            <div class="form-check form-switch mb-0">
+                <input class="form-check-input" type="checkbox" id="filter-video-bar" name="has_video" value="1"
+                       {% if filters.get('has_video') %}checked{% endif %} onchange="this.form.submit()">
+                <label class="form-check-label small fw-semibold text-nowrap" for="filter-video-bar">Có Video</label>
+            </div>
+            {% if active_filter_count > 0 %}
+            <a href="{{ url_for('shop.product_list') }}" class="btn btn-sm btn-outline-secondary text-nowrap">Đặt lại</a>
+            {% endif %}
+        </div>
+    </form>
+</section>
 
-    <!-- Main Product Catalog -->
-    <div class="col-lg-9">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 px-1">
+<!-- Full-Width Product Catalog -->
+<div>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 px-1">
             <div class="small text-muted">
                 <strong class="text-dark tabular-nums">{{ pagination.total }}</strong> thiết bị
                 {% if products %}· Trang <strong class="tabular-nums">{{ pagination.page }}</strong>/{{
@@ -283,33 +324,27 @@ filters.price_range else 0) %}
         </div>
 
         {% if products %}
-        <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-2 g-md-3">
+        <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 g-3">
             {% for p in products %}
             <div class="col">
                 <article class="product-card-retail">
                     <a href="{{ url_for('shop.product_detail', product_id=p.id) }}"
                         class="product-card-media text-decoration-none">
+                        {% set is_used = p.condition|lower != 'new' %}
+                        {% set has_discount = (not p.get('is_contact_only')) and p.original_price and p.original_price > p.price and p.price > 0 %}
+                        {% if is_used or has_discount %}
                         <div class="product-card-badges">
-                            <div class="d-flex flex-wrap gap-1">
-                                {% if p.condition|lower == 'new' %}
-                                <span class="sc-badge sc-badge-green">Mới</span>
-                                {% else %}
+                            <div>
+                                {% if is_used %}
                                 <span class="sc-badge sc-badge-amber">Cũ {{ p.condition_percent }}%</span>
                                 {% endif %}
-                                {% if p.get('video_url') %}
-                                <span class="sc-badge sc-badge-dark" title="Có video review"><i
-                                        class="bi bi-play-fill"></i></span>
-                                {% endif %}
                             </div>
-
-                            {% if not p.get('is_contact_only') and p.original_price and p.original_price > p.price and
-                            p.price > 0 %}
+                            {% if has_discount %}
                             {% set discount_pct = (((p.original_price - p.price) * 100) // p.original_price) %}
                             <span class="sc-badge sc-badge-red-solid">-{{ discount_pct }}%</span>
-                            {% elif p.mount_type not in ('NONE', 'Universal', '') %}
-                            <span class="sc-badge sc-badge-dark d-none d-sm-inline-flex">{{ p.mount_type }}</span>
                             {% endif %}
                         </div>
+                        {% endif %}
 
                         {% if p.image_filename %}
                         <img src="{{ product_img_url(p.image_filename) }}" alt="{{ p.name }}" loading="lazy"
@@ -330,23 +365,11 @@ filters.price_range else 0) %}
                             {{ p.name }}
                         </a>
 
+                        {% if p.get('review_count', 0) > 0 %}
                         <div class="product-card-rating mb-2">
-                            {% if p.get('review_count', 0) > 0 %}
                             <i class="bi bi-star-fill text-warning" aria-hidden="true"></i>
                             <span class="fw-bold tabular-nums">{{ '%.1f' | format(p.get('avg_rating', 0)) }}</span>
-                            <span class="text-muted">({{ p.review_count }} đánh giá)</span>
-                            {% else %}
-                            <i class="bi bi-star text-muted opacity-50" aria-hidden="true"></i>
-                            <span class="text-muted">Chưa có đánh giá</span>
-                            {% endif %}
-                        </div>
-
-                        {% if p.specs %}
-                        <div class="spec-chip-row d-none d-md-flex mb-2">
-                            {% for k, v in p.specs.items() %}
-                            {% if loop.index <= 2 %} <span class="spec-chip" title="{{ k }}: {{ v }}">{{ v }}</span>
-                                {% endif %}
-                                {% endfor %}
+                            <span class="text-muted">({{ p.review_count }})</span>
                         </div>
                         {% endif %}
 
@@ -365,14 +388,14 @@ filters.price_range else 0) %}
                             <div class="d-flex gap-1 gap-md-2">
                                 {% if p.get('is_contact_only') or p.price == 0 %}
                                 <a href="{{ url_for('shop.product_detail', product_id=p.id) }}"
-                                    class="btn btn-outline-dark card-cta-btn flex-grow-1">
+                                    class="btn card-cta-outline card-cta-btn flex-grow-1">
                                     Chi tiết
                                 </a>
                                 {% elif p.stock > 0 %}
                                 <form method="POST" action="{{ url_for('shop.add_to_cart', product_id=p.id) }}"
                                     class="flex-grow-1">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn btn-retail card-cta-btn w-100">
+                                    <button type="submit" class="btn card-cta-outline card-cta-btn w-100">
                                         <i class="bi bi-cart-plus me-1"></i>Thêm giỏ
                                     </button>
                                 </form>
@@ -441,10 +464,9 @@ filters.price_range else 0) %}
             <a href="{{ url_for('shop.product_list') }}" class="btn btn-retail touch-btn">Xem tất cả sản phẩm</a>
         </div>
         {% endif %}
-    </div>
 </div>
 
-<!-- Customer Review Band (Canon #F3F4F6 Alternating Rhythm) -->
+<!-- Customer Review Band (Kept as requested) -->
 {% if recent_reviews %}
 <section class="review-showcase-band mt-4 mt-md-5" aria-label="Đánh giá thực tế từ khách hàng">
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
@@ -460,14 +482,11 @@ filters.price_range else 0) %}
         {% for r in recent_reviews %}
         <div class="col">
             <article class="review-card-canon">
-                <div class="d-flex justify-content-between align-items-center mb-2">
-                    <div class="d-flex align-items-center gap-1 small" aria-label="Đánh giá {{ r.rating }} trên 5 sao">
-                        {% for star in range(1, 6) %}
-                        <i class="bi {% if star <= r.rating %}bi-star-fill text-warning{% else %}bi-star text-muted opacity-25{% endif %}"></i>
-                        {% endfor %}
-                        <span class="fw-bold ms-1 tabular-nums">{{ r.rating }}.0</span>
-                    </div>
-                    <span class="badge bg-light text-muted border fw-normal">Đã kiểm định</span>
+                <div class="d-flex align-items-center gap-1 small mb-2" aria-label="Đánh giá {{ r.rating }} trên 5 sao">
+                    {% for star in range(1, 6) %}
+                    <i class="bi {% if star <= r.rating %}bi-star-fill text-warning{% else %}bi-star text-muted opacity-25{% endif %}"></i>
+                    {% endfor %}
+                    <span class="fw-bold ms-1 tabular-nums">{{ r.rating }}.0</span>
                 </div>
 
                 <p class="review-comment-text mb-3">“{{ r.comment }}”</p>
@@ -496,44 +515,4 @@ filters.price_range else 0) %}
     </div>
 </section>
 {% endif %}
-
-<!-- Compact Retail Trust Strip (Moved below products & reviews) -->
-<section class="row row-cols-2 row-cols-lg-4 g-2 g-md-3 mt-4" aria-label="Cam kết dịch vụ">
-    <div class="col">
-        <div class="retail-service-card">
-            <span class="retail-service-icon"><i class="bi bi-arrow-repeat"></i></span>
-            <div class="small lh-sm">
-                <div class="fw-bold">Thu cũ đổi mới</div>
-                <div class="text-muted">Trợ giá đến 2 triệu</div>
-            </div>
-        </div>
-    </div>
-    <div class="col">
-        <div class="retail-service-card">
-            <span class="retail-service-icon"><i class="bi bi-credit-card-2-front"></i></span>
-            <div class="small lh-sm">
-                <div class="fw-bold">Trả góp 0%</div>
-                <div class="text-muted">Duyệt nhanh 15 phút</div>
-            </div>
-        </div>
-    </div>
-    <div class="col">
-        <div class="retail-service-card">
-            <span class="retail-service-icon"><i class="bi bi-stars"></i></span>
-            <div class="small lh-sm">
-                <div class="fw-bold">Vệ sinh cảm biến</div>
-                <div class="text-muted">Miễn phí định kỳ</div>
-            </div>
-        </div>
-    </div>
-    <div class="col">
-        <div class="retail-service-card">
-            <span class="retail-service-icon"><i class="bi bi-truck"></i></span>
-            <div class="small lh-sm">
-                <div class="fw-bold">Giao hỏa tốc 2H</div>
-                <div class="text-muted">Kiểm định Serial</div>
-            </div>
-        </div>
-    </div>
-</section>
 {% endblock %}

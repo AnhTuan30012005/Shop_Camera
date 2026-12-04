@@ -73,7 +73,7 @@ def product_list():
         has_video=has_video,
         sort=sort,
         page=page,
-        per_page=16,
+        per_page=12,
     )
 
     return render_template(

@@ -215,30 +215,29 @@
             <div class="col-md-5">
                 <div class="d-flex align-items-center gap-2 text-white fw-bold mb-2">
                     <i class="bi bi-camera-fill text-danger"></i>
-                    <span>Shop_Camera · Precision Retail Optics Studio</span>
+                    <span>Shop_Camera</span>
                 </div>
                 <p class="small mb-2">
-                    Chuyên máy ảnh Mirrorless/DSLR, ống kính đa ngàm, gimbal &amp; phụ kiện nhiếp ảnh chính hãng.
-                    Minh bạch Serial Number, kiểm định Shutter Count và bảo hành điện tử.
+                    Hệ thống phân phối máy ảnh Mirrorless, ống kính chính hãng và thiết bị qua kiểm định Shutter Count, minh bạch Serial Number và bảo hành điện tử.
                 </p>
                 <div class="small text-secondary">
-                    Flask SSR + Jinja2 · Raw SQL PostgreSQL (`psycopg` v3) · REST API v1
+                    Hotline tư vấn kỹ thuật: <strong class="text-white">1900 6868</strong>
                 </div>
             </div>
             <div class="col-6 col-md-3">
-                <div class="text-white fw-semibold small mb-2">Dịch vụ &amp; Cam kết</div>
+                <div class="text-white fw-semibold small mb-2">Dịch vụ &amp; Hỗ trợ</div>
                 <ul class="list-unstyled small mb-0 d-grid gap-1">
-                    <li><a href="{{ url_for('shop.product_list') }}" class="text-decoration-none text-secondary">Danh mục Máy ảnh &amp; Lens</a></li>
-                    <li><a href="{{ url_for('shop.compare_page') }}" class="text-decoration-none text-secondary">So sánh thông số thiết bị</a></li>
-                    <li><a href="{{ url_for('shop.warranty_lookup') }}" class="text-decoration-none text-secondary">Tra cứu Bảo hành &amp; Đặt lịch RMA</a></li>
+                    <li><a href="{{ url_for('shop.product_list') }}" class="text-decoration-none text-secondary">Máy ảnh &amp; Ống kính</a></li>
+                    <li><a href="{{ url_for('shop.compare_page') }}" class="text-decoration-none text-secondary">So sánh thông số</a></li>
+                    <li><a href="{{ url_for('shop.warranty_lookup') }}" class="text-decoration-none text-secondary">Bảo hành &amp; Đặt lịch RMA</a></li>
                 </ul>
             </div>
             <div class="col-6 col-md-4">
-                <div class="text-white fw-semibold small mb-2">Kiến trúc &amp; Học phần PMMNM</div>
+                <div class="text-white fw-semibold small mb-2">Quản trị &amp; Tài liệu</div>
                 <ul class="list-unstyled small mb-0 d-grid gap-1">
-                    <li><a href="{{ url_for('api.swagger_ui') }}" class="text-decoration-none text-secondary">Tài liệu OpenAPI / Swagger UI</a></li>
-                    <li><a href="{{ url_for('api.api_health') }}" class="text-decoration-none text-secondary">API Health Check JSON</a></li>
-                    <li><a href="{{ url_for('admin.login') }}" class="text-decoration-none text-secondary">Cổng Quản trị Kho Serial</a></li>
+                    <li><a href="{{ url_for('api.swagger_ui') }}" class="text-decoration-none text-secondary">Tài liệu REST API (Swagger)</a></li>
+                    <li><a href="{{ url_for('api.api_health') }}" class="text-decoration-none text-secondary">Kiểm tra trạng thái hệ thống</a></li>
+                    <li><a href="{{ url_for('admin.login') }}" class="text-decoration-none text-secondary">Cổng quản trị kho hàng</a></li>
                 </ul>
             </div>
         </div>
