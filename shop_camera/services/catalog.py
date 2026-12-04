@@ -32,6 +32,8 @@ def _hydrate_product(item: dict[str, Any]) -> dict[str, Any]:
     item["specs"] = _parse_json_field(item.get("specs"), {})
     item["gifts_json"] = _parse_json_field(item.get("gifts_json"), [])
     item["highlights_json"] = _parse_json_field(item.get("highlights_json"), [])
+    item["avg_rating"] = float(item.get("avg_rating") or 0.0)
+    item["review_count"] = int(item.get("review_count") or 0)
     return item
 
 
@@ -178,7 +180,9 @@ def search_products(
     items = fetch_all(
         f"""
         SELECT p.*, b.name AS brand_name, b.slug AS brand_slug,
-               c.name AS category_name, c.slug AS category_slug
+               c.name AS category_name, c.slug AS category_slug,
+               COALESCE((SELECT ROUND(AVG(r.rating)::numeric, 1)::float FROM product_reviews r WHERE r.product_id = p.id), 0.0) AS avg_rating,
+               COALESCE((SELECT COUNT(*)::int FROM product_reviews r WHERE r.product_id = p.id), 0) AS review_count
         FROM products p
         JOIN brands b ON b.id = p.brand_id
         JOIN categories c ON c.id = p.category_id
@@ -271,6 +275,23 @@ def get_product_detail(product_id: int) -> dict[str, Any] | None:
         "reviews": reviews,
         "compatible": compatible,
     }
+
+
+def get_recent_reviews(limit: int = 4) -> list[dict[str, Any]]:
+    """Lấy danh sách đánh giá khách hàng mới nhất kèm thông tin sản phẩm để hiển thị trên trang chủ."""
+    return fetch_all(
+        """
+        SELECT pr.id, pr.product_id, pr.reviewer_name, pr.rating, pr.comment, pr.created_at,
+               p.name AS product_name, p.image_filename, p.price, p.is_contact_only,
+               b.name AS brand_name
+        FROM product_reviews pr
+        JOIN products p ON p.id = pr.product_id AND p.is_active = TRUE
+        JOIN brands b ON b.id = p.brand_id
+        ORDER BY pr.rating DESC, pr.created_at DESC, pr.id DESC
+        LIMIT %s
+        """,
+        (max(1, int(limit)),),
+    )
 
 
 def add_product_review(product_id: int, reviewer_name: str, rating: int, comment: str) -> int:

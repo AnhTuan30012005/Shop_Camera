@@ -8,6 +8,7 @@ from shop_camera.services.catalog import (
     add_product_review,
     get_compare_products,
     get_product_detail,
+    get_recent_reviews,
     list_brands,
     list_categories,
     list_mount_types,
@@ -82,6 +83,7 @@ def product_list():
         categories=list_categories(),
         brands=list_brands(),
         mounts=list_mount_types(),
+        recent_reviews=get_recent_reviews(limit=4),
         filters={
             "q": q,
             "category": category_slug,

@@ -14,22 +14,7 @@
 </head>
 <body>
 
-<div class="retail-trust-bar d-none d-lg-block">
-    <div class="container">
-        <div class="trust-items">
-            <div class="d-flex flex-wrap gap-3 align-items-center">
-                <span><i class="bi bi-shield-check text-warning me-1"></i>Đổi lỗi <strong>15–30 ngày</strong> · Bảo hành 6–24 tháng</span>
-                <span><i class="bi bi-upc-scan text-warning me-1"></i>Kiểm định Serial &amp; Shutter Count</span>
-                <span><i class="bi bi-stars text-warning me-1"></i>Miễn phí vệ sinh cảm biến định kỳ</span>
-            </div>
-            <div class="d-flex align-items-center gap-3">
-                <span><i class="bi bi-telephone me-1"></i>Hotline: <strong>1900 6868</strong></span>
-            </div>
-        </div>
-    </div>
-</div>
-
-<header class="retail-header py-2">
+<header class="retail-header py-2 py-lg-3">
     <div class="container">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 gap-lg-3">
             <div class="d-flex align-items-center gap-2">
@@ -183,7 +168,7 @@
     {% if messages %}
         <div class="mb-3" aria-live="polite">
             {% for cat, msg in messages %}
-            <div class="alert alert-{{ cat }} alert-dismissible fade show shadow-sm border-0 mb-2" role="alert">
+            <div class="alert alert-{{ cat }} alert-dismissible fade show border mb-2" role="alert">
                 <div class="d-flex align-items-center gap-2">
                     <i class="bi {% if cat == 'success' %}bi-check-circle-fill{% elif cat == 'danger' %}bi-exclamation-triangle-fill{% else %}bi-info-circle-fill{% endif %}"></i>
                     <span>{{ msg }}</span>

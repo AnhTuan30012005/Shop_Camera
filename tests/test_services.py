@@ -105,10 +105,11 @@ def test_catalog_search_detail_compatible_and_compare(monkeypatch):
     assert "sensor" in cmp_res["spec_keys"]
     assert catalog_svc.get_compare_products([]) == {"products": [], "spec_keys": []}
 
-    # Brands / categories / mounts
+    # Brands / categories / mounts / reviews
     assert len(catalog_svc.list_brands()) == 1
     assert len(catalog_svc.list_categories()) == 1
     assert catalog_svc.list_mount_types() == ["Sony E"]
+    assert len(catalog_svc.get_recent_reviews(limit=4)) == 1
 
 
 def test_mount_compatibility_warnings():

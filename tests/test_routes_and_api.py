@@ -59,6 +59,24 @@ def _patch_catalog(monkeypatch):
     monkeypatch.setattr(shop_routes, "list_categories", lambda: [{"id": 1, "name": "Body", "slug": "body"}])
     monkeypatch.setattr(shop_routes, "list_brands", lambda: [{"id": 1, "name": "Sony", "slug": "sony"}])
     monkeypatch.setattr(shop_routes, "list_mount_types", lambda: ["Sony E"])
+    monkeypatch.setattr(
+        shop_routes,
+        "get_recent_reviews",
+        lambda limit=4: [
+            {
+                "id": 1,
+                "product_id": 1,
+                "reviewer_name": "Hoàng Gia Huy",
+                "rating": 5,
+                "comment": "Máy chuẩn chính hãng, kiểm tra shot tận quầy rất an tâm.",
+                "product_name": "Sony Alpha A7 IV Body",
+                "image_filename": "",
+                "price": 51990000,
+                "is_contact_only": False,
+                "brand_name": "Sony",
+            }
+        ],
+    )
 
 
 def test_storefront_catalog_detail_compare(client, monkeypatch):
@@ -90,6 +108,9 @@ def test_storefront_catalog_detail_compare(client, monkeypatch):
     assert 'id="mobileFilterDrawer"' in html
     assert "<span>Admin</span>" not in html
     assert "Đăng nhập Admin" not in html
+    assert "retail-trust-bar" not in html
+    assert "Đánh giá thực tế từ khách hàng" in html
+    assert "Chưa có đánh giá" in html
 
     res_detail = client.get("/products/1")
     assert res_detail.status_code == 200

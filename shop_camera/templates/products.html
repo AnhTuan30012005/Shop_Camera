@@ -323,12 +323,23 @@ filters.price_range else 0) %}
                         {% endif %}
                     </a>
 
-                    <div class="p-2 p-md-3 d-flex flex-column flex-grow-1">
+                    <div class="product-card-body">
                         <div class="product-card-brand mb-1 text-truncate">{{ p.brand_name }}</div>
 
                         <a href="{{ url_for('shop.product_detail', product_id=p.id) }}" class="product-card-title mb-2">
                             {{ p.name }}
                         </a>
+
+                        <div class="product-card-rating mb-2">
+                            {% if p.get('review_count', 0) > 0 %}
+                            <i class="bi bi-star-fill text-warning" aria-hidden="true"></i>
+                            <span class="fw-bold tabular-nums">{{ '%.1f' | format(p.get('avg_rating', 0)) }}</span>
+                            <span class="text-muted">({{ p.review_count }} đánh giá)</span>
+                            {% else %}
+                            <i class="bi bi-star text-muted opacity-50" aria-hidden="true"></i>
+                            <span class="text-muted">Chưa có đánh giá</span>
+                            {% endif %}
+                        </div>
 
                         {% if p.specs %}
                         <div class="spec-chip-row d-none d-md-flex mb-2">
@@ -433,8 +444,61 @@ filters.price_range else 0) %}
     </div>
 </div>
 
-<!-- Compact Retail Trust Strip (Moved below products so catalog opens first) -->
-<section class="row row-cols-2 row-cols-lg-4 g-2 mt-4" aria-label="Cam kết dịch vụ">
+<!-- Customer Review Band (Canon #F3F4F6 Alternating Rhythm) -->
+{% if recent_reviews %}
+<section class="review-showcase-band mt-4 mt-md-5" aria-label="Đánh giá thực tế từ khách hàng">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+        <div>
+            <h2 class="h5 fw-bold mb-1">Đánh giá thực tế từ khách hàng</h2>
+            <p class="small text-muted mb-0">Trải nghiệm kiểm định shutter count, test nét và dịch vụ hậu mãi trực tiếp.</p>
+        </div>
+        <a href="{{ url_for('shop.product_list', has_video='1') }}" class="btn btn-sm btn-outline-dark rounded-pill px-3">
+            <i class="bi bi-play-circle me-1 text-danger"></i>Xem thiết bị có Video
+        </a>
+    </div>
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3">
+        {% for r in recent_reviews %}
+        <div class="col">
+            <article class="review-card-canon">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <div class="d-flex align-items-center gap-1 small" aria-label="Đánh giá {{ r.rating }} trên 5 sao">
+                        {% for star in range(1, 6) %}
+                        <i class="bi {% if star <= r.rating %}bi-star-fill text-warning{% else %}bi-star text-muted opacity-25{% endif %}"></i>
+                        {% endfor %}
+                        <span class="fw-bold ms-1 tabular-nums">{{ r.rating }}.0</span>
+                    </div>
+                    <span class="badge bg-light text-muted border fw-normal">Đã kiểm định</span>
+                </div>
+
+                <p class="review-comment-text mb-3">“{{ r.comment }}”</p>
+
+                <div class="small fw-semibold text-dark mb-3">
+                    <i class="bi bi-patch-check-fill text-success me-1"></i>{{ r.reviewer_name }}
+                </div>
+
+                <a href="{{ url_for('shop.product_detail', product_id=r.product_id) }}" class="review-product-link">
+                    {% if r.image_filename %}
+                    <img src="{{ product_img_url(r.image_filename) }}" alt="{{ r.product_name }}" class="review-product-thumb" loading="lazy">
+                    {% else %}
+                    <div class="review-product-thumb d-flex align-items-center justify-content-center text-secondary">
+                        <i class="bi bi-camera"></i>
+                    </div>
+                    {% endif %}
+                    <div class="min-w-0 flex-grow-1">
+                        <div class="text-muted" style="font-size: 0.72rem;">{{ r.brand_name }}</div>
+                        <div class="review-product-title small fw-bold text-truncate">{{ r.product_name }}</div>
+                    </div>
+                    <i class="bi bi-arrow-right-short fs-5 text-muted flex-shrink-0"></i>
+                </a>
+            </article>
+        </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
+
+<!-- Compact Retail Trust Strip (Moved below products & reviews) -->
+<section class="row row-cols-2 row-cols-lg-4 g-2 g-md-3 mt-4" aria-label="Cam kết dịch vụ">
     <div class="col">
         <div class="retail-service-card">
             <span class="retail-service-icon"><i class="bi bi-arrow-repeat"></i></span>
