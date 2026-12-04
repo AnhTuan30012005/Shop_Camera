@@ -2,6 +2,7 @@
 
 import atexit
 import re
+from datetime import timedelta, timezone
 
 from flask import Flask, flash, jsonify, redirect, render_template, request, session, url_for
 from flask_wtf.csrf import CSRFError, CSRFProtect
@@ -36,6 +37,19 @@ def create_app(config_class: type[Config] = Config, skip_db_init: bool = False) 
             return f"{int(value or 0):,}".replace(",", ".") + " đ"
         except (ValueError, TypeError):
             return "0 đ"
+
+    _vn_tz = timezone(timedelta(hours=7))
+
+    @app.template_filter("vn_datetime")
+    def vn_datetime_filter(value, fmt: str = "%d/%m/%Y %H:%M") -> str:
+        if not value:
+            return ""
+        try:
+            if getattr(value, "tzinfo", None) is not None:
+                return value.astimezone(_vn_tz).strftime(fmt)
+            return value.strftime(fmt)
+        except (AttributeError, ValueError, TypeError):
+            return str(value)
 
     @app.template_filter("product_img_url")
     @app.template_global("product_img_url")

@@ -140,7 +140,7 @@
                     <span class="fw-bold">{{ h.status }}</span>
                     {% if h.note %}<span class="text-muted ms-2">· {{ h.note }}</span>{% endif %}
                 </div>
-                <span class="text-muted tabular-nums">{{ h.created_at.strftime('%d/%m/%Y %H:%M') if h.created_at else '' }}</span>
+                <span class="text-muted tabular-nums">{{ h.created_at | vn_datetime }}</span>
             </div>
             {% endfor %}
         </div>

@@ -1180,3 +1180,36 @@ def test_sepay_ipn_return_and_admin_confirm_routes(client, monkeypatch):
     assert reg_html.count('class="btn btn-outline-secondary password-toggle-btn"') == 2
     login_html = client.get("/account/login").get_data(as_text=True)
     assert 'class="btn btn-outline-secondary password-toggle-btn"' in login_html
+
+    # Admin orders table time column + valid status tabs + VN timezone filter
+    from datetime import datetime, timezone
+
+    monkeypatch.setattr(
+        admin_routes,
+        "list_orders",
+        lambda **kw: {
+            "items": [
+                {
+                    "id": 91,
+                    "order_code": "CAM-20261204-TIME",
+                    "created_at": datetime(2026, 12, 4, 16, 5, tzinfo=timezone.utc),
+                    "customer_name": "Lê An",
+                    "phone": "0912345678",
+                    "delivery_method": "ship",
+                    "total_amount": 500_000,
+                    "status": "Đã giữ máy",
+                    "payment_status": "partial",
+                }
+            ],
+            "status_counts": {"Chờ xác nhận": 0, "Đã giữ máy": 1},
+            "total_all": 1,
+            "filtered_count": 1,
+            "filtered_value": 500_000,
+            "page": 1,
+            "total_pages": 1,
+        },
+    )
+    adm_orders_html = client.get("/admin/orders").get_data(as_text=True)
+    assert "<th>Thời gian</th>" in adm_orders_html
+    assert "04/12/2026 23:05" in adm_orders_html
+    assert "Đã giữ máy (1)" in adm_orders_html

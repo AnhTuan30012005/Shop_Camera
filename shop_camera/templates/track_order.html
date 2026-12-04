@@ -43,7 +43,7 @@
                             {{ o.order_code }}
                         </a>
                         <div class="small text-muted">
-                            Khách: <strong>{{ o.customer_name }}</strong> · {{ o.phone }} · Đặt lúc {{ o.created_at.strftime('%d/%m/%Y %H:%M') if o.created_at else '' }}
+                            Khách: <strong>{{ o.customer_name }}</strong> · {{ o.phone }}{% if o.created_at %} · Đặt lúc {{ o.created_at | vn_datetime }}{% endif %}
                         </div>
                     </div>
                     <div class="d-flex flex-wrap gap-1 align-items-center">

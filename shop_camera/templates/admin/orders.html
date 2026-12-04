@@ -13,7 +13,7 @@
 <div class="sc-card p-3 mb-3">
     <div class="d-flex flex-wrap gap-2 mb-3">
         <a href="{{ url_for('admin.orders', q=q) }}" class="category-pill {% if not status_tab or status_tab == 'all' %}active{% endif %}">Tất cả ({{ total_all }})</a>
-        {% for st in ['Chờ xác nhận', 'Đã xác nhận', 'Đang giao hàng', 'Hoàn tất', 'Đã hủy'] %}
+        {% for st in ['Chờ xác nhận', 'Đã giữ máy', 'Đang giao', 'Hoàn tất', 'Đã huỷ'] %}
         <a href="{{ url_for('admin.orders', status=st, q=q) }}" class="category-pill {% if status_tab == st %}active{% endif %}">
             {{ st }} ({{ status_counts.get(st, 0) }})
         </a>
@@ -33,6 +33,7 @@
         <thead class="table-light">
             <tr>
                 <th>Mã đơn</th>
+                <th>Thời gian</th>
                 <th>Khách hàng</th>
                 <th>Nhận hàng</th>
                 <th class="text-end">Tổng tiền</th>
@@ -44,19 +45,35 @@
             {% for o in orders %}
             <tr>
                 <td><code class="fw-bold">{{ o.order_code }}</code></td>
+                <td class="text-nowrap text-muted tabular-nums">{{ (o.created_at | vn_datetime) or '—' }}</td>
                 <td>
                     <div class="fw-semibold">{{ o.customer_name }}</div>
                     <div class="text-muted">{{ o.phone }}</div>
                 </td>
                 <td>{{ 'Nhận tại shop' if o.delivery_method == 'pickup' else 'Giao tận nơi' }}</td>
                 <td class="text-end retail-price">{{ o.total_amount | vnd }}</td>
-                <td><span class="sc-badge sc-badge-blue">{{ o.status }}</span></td>
+                <td>
+                    {% if o.status == 'Hoàn tất' %}
+                    <span class="sc-badge sc-badge-green">{{ o.status }}</span>
+                    {% elif o.status == 'Đã huỷ' %}
+                    <span class="sc-badge sc-badge-muted">{{ o.status }}</span>
+                    {% elif o.status == 'Đang giao' %}
+                    <span class="sc-badge sc-badge-amber">{{ o.status }}</span>
+                    {% else %}
+                    <span class="sc-badge sc-badge-blue">{{ o.status }}</span>
+                    {% endif %}
+                    {% if o.get('payment_status') == 'paid' %}
+                    <span class="sc-badge sc-badge-green ms-1">Đã TT</span>
+                    {% elif o.get('payment_status') == 'partial' %}
+                    <span class="sc-badge sc-badge-amber ms-1">Đã cọc</span>
+                    {% endif %}
+                </td>
                 <td class="text-end">
-                    <a href="{{ url_for('admin.order_detail', order_id=o.id) }}" class="btn btn-outline-primary btn-sm">Xử lý / Gán Serial</a>
+                    <a href="{{ url_for('admin.order_detail', order_id=o.id) }}" class="btn btn-outline-primary btn-sm text-nowrap">Xử lý / Gán Serial</a>
                 </td>
             </tr>
             {% else %}
-            <tr><td colspan="6" class="text-center text-muted py-4">Không có đơn hàng nào khớp bộ lọc.</td></tr>
+            <tr><td colspan="7" class="text-center text-muted py-4">Không có đơn hàng nào khớp bộ lọc.</td></tr>
             {% endfor %}
         </tbody>
     </table>
