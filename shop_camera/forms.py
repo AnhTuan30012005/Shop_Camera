@@ -12,7 +12,7 @@ from wtforms import (
     SubmitField,
     TextAreaField,
 )
-from wtforms.validators import DataRequired, Email, Length, NumberRange, Optional, Regexp
+from wtforms.validators import DataRequired, Email, EqualTo, Length, NumberRange, Optional, Regexp
 
 
 class CheckoutForm(FlaskForm):
@@ -42,9 +42,38 @@ class CheckoutForm(FlaskForm):
         default="ship",
         validators=[DataRequired()],
     )
+    province_code = StringField(
+        "Mã tỉnh / thành phố",
+        validators=[Optional(), Length(max=20)],
+    )
+    province_name = StringField(
+        "Tỉnh / Thành phố *",
+        validators=[Optional(), Length(max=100)],
+    )
+    ward_name = StringField(
+        "Phường / Xã *",
+        validators=[Optional(), Length(max=100)],
+    )
+    street_address = StringField(
+        "Số nhà, tên đường *",
+        validators=[Optional(), Length(max=200)],
+    )
+    pickup_branch = SelectField(
+        "Chi nhánh nhận máy *",
+        choices=[
+            ("77 Nguyễn Huệ, TP. Huế", "Showroom Huế · 77 Nguyễn Huệ, TP. Huế"),
+            ("128 Lê Thị Riêng, Q.1, TP. HCM", "Showroom TP. HCM · 128 Lê Thị Riêng, Quận 1"),
+        ],
+        default="77 Nguyễn Huệ, TP. Huế",
+        validators=[Optional()],
+    )
+    saved_address_id = StringField(
+        "Địa chỉ đã lưu",
+        validators=[Optional(), Length(max=20)],
+    )
     shipping_address = StringField(
-        "Địa chỉ giao hàng / Ghi chú nhận máy *",
-        validators=[DataRequired(message="Vui lòng nhập địa chỉ giao hàng."), Length(max=255)],
+        "Địa chỉ giao hàng",
+        validators=[Optional(), Length(max=255)],
     )
     payment_method = RadioField(
         "Phương thức thanh toán *",
@@ -335,3 +364,76 @@ class ServiceTicketForm(FlaskForm):
         validators=[DataRequired(message="Vui lòng mô tả tình trạng hoặc yêu cầu."), Length(max=1000)],
     )
     submit = SubmitField("Đặt lịch & Nhận mã phiếu RMA")
+
+
+class CustomerRegisterForm(FlaskForm):
+    """Biểu mẫu đăng ký tài khoản khách hàng."""
+
+    full_name = StringField(
+        "Họ và tên *",
+        validators=[DataRequired(message="Vui lòng nhập họ tên."), Length(max=100)],
+    )
+    phone = StringField(
+        "Số điện thoại *",
+        validators=[
+            DataRequired(message="Vui lòng nhập số điện thoại."),
+            Regexp(r"^0\d{9}$", message="SĐT phải gồm 10 chữ số bắt đầu bằng 0."),
+        ],
+    )
+    email = StringField(
+        "Email *",
+        validators=[DataRequired(message="Vui lòng nhập email."), Email(message="Email không hợp lệ."), Length(max=120)],
+    )
+    password = PasswordField(
+        "Mật khẩu *",
+        validators=[DataRequired(message="Vui lòng nhập mật khẩu."), Length(min=6, max=64, message="Mật khẩu tối thiểu 6 ký tự.")],
+    )
+    confirm_password = PasswordField(
+        "Nhập lại mật khẩu *",
+        validators=[DataRequired(message="Vui lòng xác nhận mật khẩu."), EqualTo("password", message="Mật khẩu nhập lại chưa khớp.")],
+    )
+    submit = SubmitField("Đăng ký tài khoản")
+
+
+class CustomerLoginForm(FlaskForm):
+    """Biểu mẫu đăng nhập tài khoản khách hàng."""
+
+    identifier = StringField(
+        "Số điện thoại hoặc Email *",
+        validators=[DataRequired(message="Vui lòng nhập SĐT hoặc Email."), Length(max=120)],
+    )
+    password = PasswordField(
+        "Mật khẩu *",
+        validators=[DataRequired(message="Vui lòng nhập mật khẩu.")],
+    )
+    submit = SubmitField("Đăng nhập")
+
+
+class CustomerAddressForm(FlaskForm):
+    """Biểu mẫu thêm địa chỉ hành chính giao hàng trong sổ địa chỉ khách."""
+
+    recipient_name = StringField(
+        "Tên người nhận *",
+        validators=[DataRequired(message="Vui lòng nhập tên người nhận."), Length(max=100)],
+    )
+    phone = StringField(
+        "SĐT người nhận *",
+        validators=[
+            DataRequired(message="Vui lòng nhập số điện thoại."),
+            Regexp(r"^0\d{9}$", message="SĐT phải gồm 10 chữ số bắt đầu bằng 0."),
+        ],
+    )
+    province_name = StringField(
+        "Tỉnh / Thành phố *",
+        validators=[DataRequired(message="Vui lòng chọn Tỉnh / Thành phố."), Length(max=100)],
+    )
+    ward_name = StringField(
+        "Phường / Xã *",
+        validators=[DataRequired(message="Vui lòng chọn Phường / Xã."), Length(max=100)],
+    )
+    street_address = StringField(
+        "Số nhà, tên đường *",
+        validators=[DataRequired(message="Vui lòng nhập địa chỉ cụ thể."), Length(min=3, max=200)],
+    )
+    is_default = BooleanField("Đặt làm địa chỉ giao hàng mặc định")
+    submit = SubmitField("Lưu địa chỉ")

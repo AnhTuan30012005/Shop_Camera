@@ -39,10 +39,62 @@
                     </div>
                 </div>
 
-                <div class="col-12">
-                    <label class="form-label small fw-semibold">{{ form.shipping_address.label.text }}</label>
-                    {{ form.shipping_address(class="form-control touch-input", required=True, placeholder="Số nhà, Đường, Phường/Xã, Quận/Huyện, Tỉnh/TP") }}
-                    {% for err in form.shipping_address.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+                <div class="col-12" id="shipping-address-section">
+                    {% set addrs = saved_addresses|default([]) %}
+                    {% if addrs %}
+                    <div class="mb-3">
+                        <label for="saved-address-select" class="form-label small fw-semibold mb-1">Chọn nhanh từ Sổ địa chỉ đã lưu</label>
+                        <select id="saved-address-select" name="saved_address_id" class="form-select touch-input">
+                            <option value="">-- Nhập địa chỉ giao hàng mới bên dưới --</option>
+                            {% for a in addrs %}
+                            <option value="{{ a.id }}"
+                                    data-province="{{ a.province_name }}"
+                                    data-ward="{{ a.ward_name }}"
+                                    data-street="{{ a.street_address }}"
+                                    {% if a.is_default %}selected{% endif %}>
+                                {{ a.street_address }}, {{ a.ward_name }}, {{ a.province_name }}{% if a.is_default %} (Mặc định){% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    {% endif %}
+                    <div class="p-3 rounded-3 border bg-light d-grid gap-3">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <span class="small fw-bold"><i class="bi bi-geo-alt-fill text-danger me-1"></i>Địa chỉ hành chính giao hàng (Việt Nam 2 cấp) *</span>
+                            <button type="button" id="location-retry-btn" class="btn btn-link btn-sm p-0 text-decoration-none" hidden>Tải lại Tỉnh/Xã</button>
+                        </div>
+                        {{ form.province_code(id="checkout-province-code", type="hidden") }}
+                        {{ form.province_name(id="checkout-province-name", type="hidden") }}
+                        {{ form.ward_name(id="checkout-ward-name", type="hidden") }}
+                        {{ form.shipping_address(id="checkout-full-address", type="hidden") }}
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label for="province-select" class="form-label small fw-semibold mb-1">Tỉnh / Thành phố *</label>
+                                <select id="province-select" class="form-select touch-input" aria-label="Chọn Tỉnh hoặc Thành phố">
+                                    <option value="">Đang tải Tỉnh / Thành phố...</option>
+                                </select>
+                                {% for err in form.province_name.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+                            </div>
+                            <div class="col-md-6">
+                                <label for="ward-select" class="form-label small fw-semibold mb-1">Phường / Xã *</label>
+                                <select id="ward-select" class="form-select touch-input" aria-label="Chọn Phường hoặc Xã" disabled>
+                                    <option value="">Chọn Phường / Xã</option>
+                                </select>
+                                {% for err in form.ward_name.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+                            </div>
+                        </div>
+                        <div>
+                            <label for="street-address-input" class="form-label small fw-semibold mb-1">{{ form.street_address.label.text }}</label>
+                            {{ form.street_address(id="street-address-input", class="form-control touch-input", placeholder="Ví dụ: 77 Nguyễn Huệ, tòa nhà A...") }}
+                            {% for err in form.street_address.errors %}<div class="text-danger small mt-1">{{ err }}</div>{% endfor %}
+                            <div id="location-status-text" class="small text-muted mt-1" aria-live="polite"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12" id="pickup-branch-section" hidden>
+                    <label for="pickup-branch-select" class="form-label small fw-semibold">{{ form.pickup_branch.label.text }}</label>
+                    {{ form.pickup_branch(id="pickup-branch-select", class="form-select touch-input") }}
                 </div>
 
                 <div class="col-12">
@@ -104,4 +156,154 @@
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+    var deliveryRadios = Array.from(document.querySelectorAll('input[name="delivery_method"]'));
+    var shipBox = document.getElementById("shipping-address-section");
+    var pickupBox = document.getElementById("pickup-branch-section");
+    var provSelect = document.getElementById("province-select");
+    var wardSelect = document.getElementById("ward-select");
+    var provCodeInput = document.getElementById("checkout-province-code");
+    var provNameInput = document.getElementById("checkout-province-name");
+    var wardNameInput = document.getElementById("checkout-ward-name");
+    var streetInput = document.getElementById("street-address-input");
+    var fullInput = document.getElementById("checkout-full-address");
+    var statusText = document.getElementById("location-status-text");
+    var retryBtn = document.getElementById("location-retry-btn");
+    var branchSelect = document.getElementById("pickup-branch-select");
+
+    function toggleMode() {
+        var checked = document.querySelector('input[name="delivery_method"]:checked');
+        var isPickup = checked && checked.value === "pickup";
+        if (shipBox) shipBox.hidden = isPickup;
+        if (pickupBox) pickupBox.hidden = !isPickup;
+        syncFullAddress();
+    }
+
+    function syncFullAddress() {
+        var checked = document.querySelector('input[name="delivery_method"]:checked');
+        var isPickup = checked && checked.value === "pickup";
+        if (isPickup) {
+            if (fullInput && branchSelect) fullInput.value = branchSelect.value;
+            return;
+        }
+        var pName = provNameInput ? provNameInput.value.trim() : "";
+        var wName = wardNameInput ? wardNameInput.value.trim() : "";
+        var street = streetInput ? streetInput.value.trim() : "";
+        if (fullInput) {
+            fullInput.value = [street, wName, pName].filter(Boolean).join(", ");
+        }
+    }
+
+    async function loadWards(code, preselectName) {
+        if (!wardSelect) return;
+        wardSelect.disabled = true;
+        wardSelect.replaceChildren(new Option("Đang tải Phường / Xã...", ""));
+        if (wardNameInput && !preselectName) wardNameInput.value = "";
+        try {
+            var res = await fetch("/api/v1/locations/provinces/" + encodeURIComponent(code) + "/wards");
+            var data = await res.json();
+            var items = data.items || [];
+            wardSelect.replaceChildren(new Option("Chọn Phường / Xã", ""));
+            items.forEach(function (w) {
+                var opt = new Option(w.name, String(w.code));
+                if (preselectName && w.name === preselectName) opt.selected = true;
+                wardSelect.appendChild(opt);
+            });
+            wardSelect.disabled = false;
+            if (wardSelect.selectedIndex > 0 && wardNameInput) {
+                wardNameInput.value = wardSelect.options[wardSelect.selectedIndex].text;
+            }
+            if (statusText) statusText.textContent = "";
+        } catch (err) {
+            wardSelect.replaceChildren(new Option("Không tải được Phường / Xã", ""));
+            if (statusText) statusText.textContent = "Lỗi kết nối API hành chính. Bấm 'Tải lại Tỉnh/Xã' để thử lại.";
+            if (retryBtn) retryBtn.hidden = false;
+        }
+        syncFullAddress();
+    }
+
+    async function loadProvinces() {
+        if (!provSelect) return;
+        if (retryBtn) retryBtn.hidden = true;
+        if (statusText) statusText.textContent = "Đang tải dữ liệu hành chính Việt Nam...";
+        try {
+            var res = await fetch("/api/v1/locations/provinces");
+            var data = await res.json();
+            var items = data.items || [];
+            var savedName = provNameInput ? provNameInput.value.trim() : "";
+            var savedWard = wardNameInput ? wardNameInput.value.trim() : "";
+            provSelect.replaceChildren(new Option("Chọn Tỉnh / Thành phố", ""));
+            var matchedCode = "";
+            items.forEach(function (p) {
+                var opt = new Option(p.name, String(p.code));
+                if (savedName && p.name === savedName) {
+                    opt.selected = true;
+                    matchedCode = String(p.code);
+                }
+                provSelect.appendChild(opt);
+            });
+            if (statusText) statusText.textContent = "";
+            if (matchedCode) {
+                if (provCodeInput) provCodeInput.value = matchedCode;
+                await loadWards(matchedCode, savedWard);
+            }
+        } catch (err) {
+            provSelect.replaceChildren(new Option("Chưa tải được Tỉnh / Thành phố", ""));
+            if (statusText) statusText.textContent = "Không tải được danh sách tỉnh. Vui lòng thử lại.";
+            if (retryBtn) retryBtn.hidden = false;
+        }
+    }
+
+    if (provSelect) {
+        provSelect.addEventListener("change", function () {
+            var idx = provSelect.selectedIndex;
+            var code = provSelect.value;
+            var name = idx > 0 ? provSelect.options[idx].text : "";
+            if (provCodeInput) provCodeInput.value = code;
+            if (provNameInput) provNameInput.value = name;
+            if (wardNameInput) wardNameInput.value = "";
+            if (code) {
+                loadWards(code, "");
+            } else if (wardSelect) {
+                wardSelect.replaceChildren(new Option("Chọn Phường / Xã", ""));
+                wardSelect.disabled = true;
+            }
+            syncFullAddress();
+        });
+    }
+
+    if (wardSelect) {
+        wardSelect.addEventListener("change", function () {
+            var idx = wardSelect.selectedIndex;
+            if (wardNameInput) wardNameInput.value = idx > 0 ? wardSelect.options[idx].text : "";
+            syncFullAddress();
+        });
+    }
+
+    if (streetInput) streetInput.addEventListener("input", syncFullAddress);
+    if (branchSelect) branchSelect.addEventListener("change", syncFullAddress);
+    deliveryRadios.forEach(function (r) { r.addEventListener("change", toggleMode); });
+    if (retryBtn) retryBtn.addEventListener("click", loadProvinces);
+
+    var savedSelect = document.getElementById("saved-address-select");
+    if (savedSelect) {
+        savedSelect.addEventListener("change", function () {
+            var opt = savedSelect.options[savedSelect.selectedIndex];
+            if (!opt || !opt.value) return;
+            if (provNameInput) provNameInput.value = opt.getAttribute("data-province") || "";
+            if (wardNameInput) wardNameInput.value = opt.getAttribute("data-ward") || "";
+            if (streetInput) streetInput.value = opt.getAttribute("data-street") || "";
+            loadProvinces();
+            syncFullAddress();
+        });
+    }
+
+    toggleMode();
+    loadProvinces();
+})();
+</script>
 {% endblock %}

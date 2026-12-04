@@ -15,6 +15,7 @@ from shop_camera.services import admin as admin_svc
 from shop_camera.services import cart as cart_svc
 from shop_camera.services import catalog as catalog_svc
 from shop_camera.services import orders as order_svc
+from shop_camera.services import sepay as sepay_svc
 from shop_camera.services import warranty as warranty_svc
 
 
@@ -638,3 +639,396 @@ def test_reviews_variants_and_gifts_helpers(monkeypatch):
         stock=2,
     )
     assert vid == 55
+
+
+def test_locations_and_customer_order_tracking_services(monkeypatch):
+    import shop_camera.services.locations as loc_svc
+
+    loc_svc._PROVINCE_CACHE = None
+    loc_svc._WARD_CACHE.clear()
+    monkeypatch.setattr(
+        loc_svc,
+        "_fetch_json",
+        lambda url: [{"code": 46, "name": "Thành phố Huế"}]
+        if url.endswith("/p/")
+        else {"code": 46, "wards": [{"code": 4601, "name": "Phường Thuận Hóa"}]},
+    )
+    provs = loc_svc.list_provinces()
+    assert provs == [{"code": 46, "name": "Thành phố Huế"}]
+    assert loc_svc.list_provinces() == provs  # cache hit
+    assert loc_svc.list_wards(46) == [{"code": 4601, "name": "Phường Thuận Hóa"}]
+    assert loc_svc.list_wards(46) == [{"code": 4601, "name": "Phường Thuận Hóa"}]
+
+    # Fallback when external API unreachable
+    loc_svc._PROVINCE_CACHE = None
+    loc_svc._WARD_CACHE.clear()
+    monkeypatch.setattr(loc_svc, "_fetch_json", lambda url: (_ for _ in ()).throw(TimeoutError("offline")))
+    assert len(loc_svc.list_provinces()) >= 30
+    assert len(loc_svc.list_wards(46)) >= 4
+
+    # Customer order lookup & cancel checks
+    assert order_svc.lookup_orders("   ") == []
+    monkeypatch.setattr(order_svc, "fetch_all", lambda sql, params=(): [{"id": 10, "order_code": "CAM-1"}])
+    assert len(order_svc.lookup_orders("0912345678")) == 1
+
+    monkeypatch.setattr(
+        order_svc,
+        "fetch_one",
+        lambda sql, params=(): {"id": 10, "order_code": "CAM-1", "status": "Đang giao", "phone": "0912345678"},
+    )
+    with pytest.raises(order_svc.OrderError):
+        order_svc.cancel_customer_order(order_code="CAM-1", phone="0912345678")
+
+    monkeypatch.setattr(
+        order_svc,
+        "fetch_one",
+        lambda sql, params=(): {"id": 10, "order_code": "CAM-1", "status": "Chờ xác nhận", "phone": "0912345678"},
+    )
+    with pytest.raises(order_svc.OrderError):
+        order_svc.cancel_customer_order(order_code="CAM-1", phone="0900000000")
+
+    monkeypatch.setattr(
+        order_svc,
+        "transition_order_status",
+        lambda **kw: {"id": 10, "order_code": "CAM-1", "status": "Đã huỷ"},
+    )
+    res = order_svc.cancel_customer_order(order_code="CAM-1", phone="0912345678")
+    assert res["status"] == "Đã huỷ"
+
+
+def test_customers_auth_addresses_and_admin_crm(monkeypatch):
+    import shop_camera.services.customers as cust_svc
+
+    with pytest.raises(cust_svc.CustomerError):
+        cust_svc.register_customer(full_name="", phone="0912345678", email="a@b.com", password="123")
+
+    monkeypatch.setattr(cust_svc, "fetch_one", lambda sql, params=(): {"id": 1} if "phone" in sql else None)
+    with pytest.raises(cust_svc.CustomerError):
+        cust_svc.register_customer(full_name="An", phone="0912345678", email="an@example.com", password="password1")
+
+    monkeypatch.setattr(cust_svc, "fetch_one", lambda sql, params=(): None)
+    monkeypatch.setattr(
+        cust_svc,
+        "execute_sql",
+        lambda sql, params=(), returning=True: {
+            "id": 9,
+            "full_name": "Nguyễn An",
+            "phone": "0912345678",
+            "email": "an@example.com",
+            "is_active": True,
+        },
+    )
+    created = cust_svc.register_customer(
+        full_name="Nguyễn An",
+        phone="0912345678",
+        email="An@Example.com",
+        password="password123",
+    )
+    assert created["id"] == 9
+    assert created["email"] == "an@example.com"
+
+    pw_hash = generate_password_hash("password123")
+    monkeypatch.setattr(
+        cust_svc,
+        "fetch_one",
+        lambda sql, params=(): {
+            "id": 9,
+            "full_name": "Nguyễn An",
+            "phone": "0912345678",
+            "email": "an@example.com",
+            "password_hash": pw_hash,
+            "is_active": True,
+        },
+    )
+    authed = cust_svc.authenticate_customer("0912345678", "password123")
+    assert authed["id"] == 9
+
+    with pytest.raises(cust_svc.CustomerError):
+        cust_svc.authenticate_customer("0912345678", "wrong")
+
+    monkeypatch.setattr(
+        cust_svc,
+        "fetch_one",
+        lambda sql, params=(): {
+            "id": 9,
+            "full_name": "An",
+            "phone": "0912345678",
+            "email": "an@example.com",
+            "password_hash": pw_hash,
+            "is_active": False,
+        },
+    )
+    with pytest.raises(cust_svc.CustomerError):
+        cust_svc.authenticate_customer("an@example.com", "password123")
+
+    # Address book mutations via fake conn
+    executed = []
+
+    class _FakeCur:
+        def execute(self, sql, params=()):
+            executed.append((sql.strip(), params))
+            self._sql = sql
+
+        def fetchone(self):
+            if "SELECT COUNT" in self._sql:
+                return {"cnt": 0}
+            if "RETURNING *" in self._sql:
+                return {
+                    "id": 3,
+                    "customer_id": 9,
+                    "recipient_name": "An",
+                    "phone": "0912345678",
+                    "province_name": "Thành phố Huế",
+                    "ward_name": "Phường Thuận Hóa",
+                    "street_address": "77 Nguyễn Huệ",
+                    "is_default": True,
+                }
+            if "SELECT id, is_default" in self._sql:
+                return {"id": 3, "is_default": True}
+            return {"id": 4}
+
+    class _FakeConn:
+        def cursor(self):
+            return self
+
+        def __enter__(self):
+            return _FakeCur()
+
+        def __exit__(self, *args):
+            return False
+
+    @contextmanager
+    def _fake_get_conn():
+        yield _FakeConn()
+
+    monkeypatch.setattr(cust_svc, "get_conn", _fake_get_conn)
+    addr = cust_svc.add_customer_address(
+        9,
+        recipient_name="An",
+        phone="0912345678",
+        province_name="Thành phố Huế",
+        ward_name="Phường Thuận Hóa",
+        street_address="77 Nguyễn Huệ",
+    )
+    assert addr["is_default"] is True
+    cust_svc.set_default_customer_address(9, 3)
+    cust_svc.delete_customer_address(9, 3)
+
+    monkeypatch.setattr(cust_svc, "fetch_one", lambda sql, params=(): {"cnt": 1})
+    monkeypatch.setattr(
+        cust_svc,
+        "fetch_all",
+        lambda sql, params=(): [{"id": 9, "full_name": "An", "order_count": 2, "total_spent": 1000000}],
+    )
+    crm = cust_svc.admin_list_customers(q="An")
+    assert crm["total"] == 1
+
+    monkeypatch.setattr(
+        cust_svc,
+        "execute_sql",
+        lambda sql, params=(), returning=True: {"id": 9, "full_name": "An", "phone": "0912345678", "email": "a@b.c", "is_active": False},
+    )
+    toggled = cust_svc.toggle_customer_active(9)
+    assert toggled["is_active"] is False
+
+
+def test_sepay_signing_context_ipn_and_manual_confirm(app, monkeypatch):
+    sig = sepay_svc.sign_sepay_fields(
+        {
+            "order_amount": "500000",
+            "merchant": "SP-MERCHANT",
+            "currency": "VND",
+            "operation": "PURCHASE",
+            "order_description": "Test",
+            "order_invoice_number": "CAMTEST12",
+        },
+        "secret-key",
+    )
+    assert isinstance(sig, str) and len(sig) > 20
+
+    assert sepay_svc.payable_amount_for_order({"payment_method": "cod", "total_amount": 1000}) == 0
+    assert sepay_svc.payable_amount_for_order({"payment_method": "bank_transfer", "total_amount": 5_000_000}) == 5_000_000
+    assert (
+        sepay_svc.payable_amount_for_order(
+            {"payment_method": "deposit_store", "deposit_amount": 500_000, "total_amount": 5_000_000}
+        )
+        == 500_000
+    )
+
+    app.config["SEPAY_ENV"] = "sandbox"
+    app.config["SEPAY_MERCHANT_ID"] = "MERCHANT-1"
+    app.config["SEPAY_SECRET_KEY"] = "SECRET-1"
+    app.config["SEPAY_IPN_SECRET_KEY"] = "IPN-SECRET-1"
+    app.config["SEPAY_BANK_ACCOUNT"] = "0123456789"
+    app.config["SEPAY_BANK_CODE"] = "MBBank"
+
+    with app.app_context():
+        ctx = sepay_svc.build_sepay_payment_context(
+            {
+                "id": 12,
+                "order_code": "CAM-2026-0012",
+                "payment_method": "deposit_store",
+                "deposit_amount": 500_000,
+                "total_amount": 5_000_000,
+                "phone": "0912345678",
+            },
+            request_base_url="http://127.0.0.1:5000",
+        )
+        assert ctx["gateway_configured"] is True
+        assert ctx["payable_amount"] == 500_000
+        assert ctx["fields"]["order_invoice_number"] == "CAMTEST12"
+        assert "signature" in ctx["fields"]
+        assert "qr.sepay.vn/img" in ctx["qr_url"]
+
+        # Wrong secret -> 401
+        with pytest.raises(sepay_svc.SepayError) as exc_401:
+            sepay_svc.process_sepay_ipn("Bearer WRONG", {"notification_type": "ORDER_PAID"})
+        assert exc_401.value.status == 401
+
+        # Ignored notification type
+        assert sepay_svc.process_sepay_ipn("Bearer IPN-SECRET-1", {"notification_type": "OTHER"}) == "IGNORED"
+
+        # Amount mismatch -> 409
+        cur_mismatch = _FakeCursor(
+            [
+                {
+                    "id": 12,
+                    "order_code": "CAM-2026-0012",
+                    "status": "Chờ xác nhận",
+                    "payment_method": "deposit_store",
+                    "deposit_amount": 500_000,
+                    "total_amount": 5_000_000,
+                    "payment_status": "unpaid",
+                }
+            ]
+        )
+
+        @contextmanager
+        def conn_mismatch():
+            yield _FakeConn(cur_mismatch)
+
+        monkeypatch.setattr(sepay_svc, "get_conn", conn_mismatch)
+        with pytest.raises(sepay_svc.SepayError) as exc_amt:
+            sepay_svc.process_sepay_ipn(
+                "Apikey IPN-SECRET-1",
+                {
+                    "notification_type": "ORDER_PAID",
+                    "order": {
+                        "order_status": "CAPTURED",
+                        "order_currency": "VND",
+                        "order_invoice_number": "CAMTEST12",
+                        "order_amount": "123456",
+                    },
+                    "transaction": {
+                        "transaction_status": "APPROVED",
+                        "transaction_type": "PAYMENT",
+                        "transaction_id": "TX-1",
+                    },
+                },
+            )
+        assert exc_amt.value.status == 409
+
+        # Valid deposit IPN -> PAID (partial)
+        cur_paid = _FakeCursor(
+            [
+                {
+                    "id": 12,
+                    "order_code": "CAM-2026-0012",
+                    "status": "Chờ xác nhận",
+                    "payment_method": "deposit_store",
+                    "deposit_amount": 500_000,
+                    "total_amount": 5_000_000,
+                    "payment_status": "unpaid",
+                },
+                None,
+                None,
+            ]
+        )
+
+        @contextmanager
+        def conn_paid():
+            yield _FakeConn(cur_paid)
+
+        monkeypatch.setattr(sepay_svc, "get_conn", conn_paid)
+        res_ipn = sepay_svc.process_sepay_ipn(
+            "Bearer IPN-SECRET-1",
+            {
+                "notification_type": "ORDER_PAID",
+                "order": {
+                    "order_status": "CAPTURED",
+                    "order_currency": "VND",
+                    "order_invoice_number": "CAMTEST12",
+                    "order_amount": "500000.00",
+                },
+                "transaction": {
+                    "transaction_status": "APPROVED",
+                    "transaction_type": "PAYMENT",
+                    "transaction_id": "TX-OK-12",
+                },
+            },
+        )
+        assert res_ipn == "PAID"
+
+        # Duplicate IPN when already paid -> DUPLICATE
+        cur_dup = _FakeCursor(
+            [
+                {
+                    "id": 12,
+                    "order_code": "CAM-2026-0012",
+                    "status": "Đã giữ máy",
+                    "payment_method": "bank_transfer",
+                    "total_amount": 5_000_000,
+                    "payment_status": "paid",
+                }
+            ]
+        )
+
+        @contextmanager
+        def conn_dup():
+            yield _FakeConn(cur_dup)
+
+        monkeypatch.setattr(sepay_svc, "get_conn", conn_dup)
+        assert (
+            sepay_svc.process_sepay_ipn(
+                "Bearer IPN-SECRET-1",
+                {
+                    "notification_type": "ORDER_PAID",
+                    "order": {
+                        "order_status": "CAPTURED",
+                        "order_currency": "VND",
+                        "order_invoice_number": "CAMTEST12",
+                        "order_amount": "5000000",
+                    },
+                    "transaction": {
+                        "transaction_status": "APPROVED",
+                        "transaction_type": "PAYMENT",
+                        "transaction_id": "TX-DUP",
+                    },
+                },
+            )
+            == "DUPLICATE"
+        )
+
+        # Manual Admin confirm payment
+        cur_manual = _FakeCursor(
+            [
+                {
+                    "id": 12,
+                    "order_code": "CAM-2026-0012",
+                    "status": "Chờ xác nhận",
+                    "payment_method": "bank_transfer",
+                    "total_amount": 5_000_000,
+                    "payment_status": "unpaid",
+                },
+                {"id": 12, "payment_status": "paid", "paid_amount": 5_000_000},
+                None,
+            ]
+        )
+
+        @contextmanager
+        def conn_manual():
+            yield _FakeConn(cur_manual)
+
+        monkeypatch.setattr(sepay_svc, "get_conn", conn_manual)
+        manual_res = sepay_svc.confirm_order_payment_manual(12, changed_by="admin")
+        assert manual_res["payment_status"] == "paid"

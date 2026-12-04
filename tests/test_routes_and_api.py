@@ -9,6 +9,7 @@ from shop_camera.routes import api as api_routes
 from shop_camera.routes import shop as shop_routes
 from shop_camera.services.admin import AdminBusinessError
 from shop_camera.services.orders import OrderError
+from shop_camera.services.sepay import SepayError
 
 SAMPLE_PRODUCT = {
     "id": 1,
@@ -840,3 +841,336 @@ def test_resilient_connection_pool_lifecycle(monkeypatch):
     pool.close()
     assert created[2].closed is True
     assert pool.get_stats()["pool_available"] == 0
+
+
+def test_locations_checkout_ship_and_order_tracking_routes(client, monkeypatch):
+    import shop_camera.routes.api as api_routes
+
+    _patch_catalog(monkeypatch)
+    monkeypatch.setattr(
+        api_routes,
+        "list_provinces",
+        lambda: [{"code": 46, "name": "Thành phố Huế"}],
+    )
+    monkeypatch.setattr(
+        api_routes,
+        "list_wards",
+        lambda code: [{"code": 4601, "name": "Phường Thuận Hóa"}] if code == 46 else [],
+    )
+    res_p = client.get("/api/v1/locations/provinces")
+    assert res_p.status_code == 200
+    assert res_p.get_json()["items"][0]["name"] == "Thành phố Huế"
+
+    res_w = client.get("/api/v1/locations/provinces/46/wards")
+    assert res_w.status_code == 200
+    assert res_w.get_json()["items"][0]["name"] == "Phường Thuận Hóa"
+    assert client.get("/api/v1/locations/provinces/0/wards").status_code == 400
+
+    # Ship validation rejects free-text without administrative province/ward
+    monkeypatch.setattr(
+        shop_routes,
+        "get_cart_details",
+        lambda raw, **kw: {
+            "items": [{"product": SAMPLE_PRODUCT, "quantity": 1, "unit_price": 52_900_000, "line_total": 52_900_000}],
+            "updated_session_cart": raw,
+            "subtotal": 52_900_000,
+            "shipping_fee": 0,
+            "deposit_amount": 5_290_000,
+            "grand_total": 52_900_000,
+            "total_qty": 1,
+            "mount_warnings": [],
+        },
+    )
+    captured = {}
+
+    def _fake_create_order(**kw):
+        captured.update(kw)
+        return {"id": 11, "order_code": "CAM-2026-SHIP", "status": "Chờ xác nhận"}
+
+    monkeypatch.setattr(shop_routes, "create_order", _fake_create_order)
+    monkeypatch.setattr(
+        shop_routes,
+        "get_order_detail",
+        lambda **kw: {
+            "order": {
+                "id": 11,
+                "order_code": "CAM-2026-SHIP",
+                "customer_name": "Lê An",
+                "phone": "0912345678",
+                "delivery_method": "ship",
+                "shipping_address": "77 Nguyễn Huệ, Phường Thuận Hóa, Thành phố Huế",
+                "shipping_fee": 0,
+                "total_amount": 52_900_000,
+                "status": "Chờ xác nhận",
+            },
+            "items": [],
+            "history": [],
+            "warranties": [],
+            "allowed_next": [],
+        },
+    )
+
+    with client.session_transaction() as sess:
+        sess["cart"] = {"1": 1}
+
+    bad_ship = client.post(
+        "/checkout",
+        data={
+            "customer_name": "Lê An",
+            "phone": "0912345678",
+            "delivery_method": "ship",
+            "shipping_address": "âm phủ",
+            "payment_method": "cod",
+        },
+    )
+    assert bad_ship.status_code == 200
+    assert "Vui lòng chọn Tỉnh" in bad_ship.get_data(as_text=True)
+
+    ok_ship = client.post(
+        "/checkout",
+        data={
+            "customer_name": "Lê An",
+            "phone": "0912345678",
+            "delivery_method": "ship",
+            "province_name": "Thành phố Huế",
+            "ward_name": "Phường Thuận Hóa",
+            "street_address": "77 Nguyễn Huệ",
+            "payment_method": "cod",
+        },
+        follow_redirects=True,
+    )
+    assert ok_ship.status_code == 200
+    assert captured["shipping_address"] == "77 Nguyễn Huệ, Phường Thuận Hóa, Thành phố Huế"
+    assert captured["shipping_province"] == "Thành phố Huế"
+    assert captured["shipping_ward"] == "Phường Thuận Hóa"
+
+    # Tracking & self-cancel
+    monkeypatch.setattr(
+        shop_routes,
+        "lookup_orders",
+        lambda q: [
+            {
+                "id": 11,
+                "order_code": "CAM-2026-SHIP",
+                "customer_name": "Lê An",
+                "phone": "0912345678",
+                "delivery_method": "ship",
+                "shipping_address": "77 Nguyễn Huệ, Phường Thuận Hóa, Thành phố Huế",
+                "total_amount": 52_900_000,
+                "status": "Chờ xác nhận",
+                "item_count": 1,
+                "first_item": "Sony Alpha A7 IV Body",
+                "created_at": None,
+            }
+        ],
+    )
+    res_track = client.get("/orders/track?q=0912345678")
+    assert res_track.status_code == 200
+    assert "CAM-2026-SHIP" in res_track.get_data(as_text=True)
+
+    monkeypatch.setattr(
+        shop_routes,
+        "cancel_customer_order",
+        lambda **kw: {"id": 11, "order_code": "CAM-2026-SHIP", "status": "Đã huỷ"},
+    )
+    res_cancel = client.post(
+        "/orders/CAM-2026-SHIP/cancel",
+        data={"confirm_phone": "0912345678"},
+        follow_redirects=True,
+    )
+    assert res_cancel.status_code == 200
+    assert "Đã hủy đơn CAM-2026-SHIP" in res_cancel.get_data(as_text=True)
+
+
+def test_customer_account_and_admin_crm_routes(client, monkeypatch):
+    _patch_catalog(monkeypatch)
+    monkeypatch.setattr(
+        shop_routes,
+        "register_customer",
+        lambda **kw: {"id": 7, "full_name": kw["full_name"], "phone": kw["phone"], "email": kw["email"]},
+    )
+    monkeypatch.setattr(
+        shop_routes,
+        "get_customer_by_id",
+        lambda cid: {"id": 7, "full_name": "Lê Minh", "phone": "0912345678", "email": "minh@example.com"},
+    )
+    monkeypatch.setattr(shop_routes, "list_customer_orders", lambda cid: [])
+    monkeypatch.setattr(
+        shop_routes,
+        "list_customer_addresses",
+        lambda cid: [
+            {
+                "id": 21,
+                "recipient_name": "Lê Minh",
+                "phone": "0912345678",
+                "province_name": "Thành phố Huế",
+                "ward_name": "Phường Thuận Hóa",
+                "street_address": "77 Nguyễn Huệ",
+                "is_default": True,
+            }
+        ],
+    )
+
+    res_reg = client.post(
+        "/account/register",
+        data={
+            "full_name": "Lê Minh",
+            "phone": "0912345678",
+            "email": "minh@example.com",
+            "password": "password123",
+            "confirm_password": "password123",
+        },
+        follow_redirects=True,
+    )
+    assert res_reg.status_code == 200
+    assert "77 Nguyễn Huệ" in res_reg.get_data(as_text=True)
+
+    monkeypatch.setattr(shop_routes, "add_customer_address", lambda cid, **kw: {"id": 22})
+    assert (
+        client.post(
+            "/account/addresses/add",
+            data={
+                "recipient_name": "Lê Minh",
+                "phone": "0912345678",
+                "province_name": "Thành phố Huế",
+                "ward_name": "Phường Phú Xuân",
+                "street_address": "10 Lê Lợi",
+            },
+            follow_redirects=True,
+        ).status_code
+        == 200
+    )
+    monkeypatch.setattr(shop_routes, "set_default_customer_address", lambda cid, aid: None)
+    assert client.post("/account/addresses/21/default", follow_redirects=True).status_code == 200
+    monkeypatch.setattr(shop_routes, "delete_customer_address", lambda cid, aid: None)
+    assert client.post("/account/addresses/21/delete", follow_redirects=True).status_code == 200
+
+    assert client.post("/account/logout", follow_redirects=True).status_code == 200
+
+    # Admin CRM routes
+    monkeypatch.setattr(
+        admin_routes,
+        "admin_list_customers",
+        lambda **kw: {
+            "items": [
+                {
+                    "id": 7,
+                    "full_name": "Lê Minh",
+                    "phone": "0912345678",
+                    "email": "minh@example.com",
+                    "is_active": True,
+                    "order_count": 1,
+                    "total_spent": 15_000_000,
+                    "created_at": None,
+                }
+            ],
+            "total": 1,
+            "page": 1,
+            "total_pages": 1,
+            "has_prev": False,
+            "has_next": False,
+        },
+    )
+    monkeypatch.setattr(
+        admin_routes,
+        "toggle_customer_active",
+        lambda cid: {"id": cid, "full_name": "Lê Minh", "is_active": False},
+    )
+    with client.session_transaction() as sess:
+        sess["admin_user"] = {"id": 1, "username": "admin", "role": "admin"}
+
+    res_crm = client.get("/admin/customers")
+    assert res_crm.status_code == 200
+    assert "Lê Minh" in res_crm.get_data(as_text=True)
+    assert client.post("/admin/customers/7/toggle", follow_redirects=True).status_code == 200
+
+
+def test_sepay_ipn_return_and_admin_confirm_routes(client, monkeypatch):
+    _patch_catalog(monkeypatch)
+    client.application.config["SEPAY_ENV"] = "sandbox"
+    client.application.config["SEPAY_MERCHANT_ID"] = "M-TEST"
+    client.application.config["SEPAY_SECRET_KEY"] = "S-TEST"
+
+    monkeypatch.setattr(
+        shop_routes,
+        "get_order_detail",
+        lambda **kw: {
+            "order": {
+                "id": 55,
+                "order_code": "CAM-2026-SEPAY",
+                "customer_name": "Lê An",
+                "phone": "0912345678",
+                "delivery_method": "ship",
+                "shipping_address": "77 Nguyễn Huệ, Huế",
+                "shipping_fee": 0,
+                "total_amount": 10_000_000,
+                "deposit_amount": 0,
+                "payment_method": "bank_transfer",
+                "payment_status": "unpaid",
+                "status": "Chờ xác nhận",
+            },
+            "items": [],
+            "history": [],
+            "warranties": [],
+        },
+    )
+    res_order = client.get("/orders/CAM-2026-SEPAY")
+    assert res_order.status_code == 200
+    body_order = res_order.get_data(as_text=True)
+    assert "pay-sandbox.sepay.vn" in body_order
+    assert "Thanh toán trực tuyến qua SePay" in body_order
+
+    res_ret = client.get("/payments/sepay/return?order=CAM-2026-SEPAY&status=success", follow_redirects=True)
+    assert res_ret.status_code == 200
+    assert "đồng bộ xác nhận tự động qua IPN" in res_ret.get_data(as_text=True)
+
+    monkeypatch.setattr(api_routes, "process_sepay_ipn", lambda auth, payload: "PAID")
+    res_ipn_ok = client.post(
+        "/api/v1/payments/sepay/ipn",
+        headers={"Authorization": "Bearer IPN-OK"},
+        json={"notification_type": "ORDER_PAID"},
+    )
+    assert res_ipn_ok.status_code == 200
+    assert res_ipn_ok.get_json()["result"] == "PAID"
+
+    def _raise_ipn(auth, payload):
+        raise SepayError("Sai secret IPN", 401)
+
+    monkeypatch.setattr(api_routes, "process_sepay_ipn", _raise_ipn)
+    res_ipn_bad = client.post("/api/v1/payments/sepay/ipn", json={"notification_type": "ORDER_PAID"})
+    assert res_ipn_bad.status_code == 401
+
+    monkeypatch.setattr(
+        admin_routes,
+        "get_order_detail",
+        lambda **kw: {
+            "order": {
+                "id": 55,
+                "order_code": "CAM-2026-SEPAY",
+                "customer_name": "Lê An",
+                "phone": "0912345678",
+                "delivery_method": "ship",
+                "shipping_address": "Huế",
+                "total_amount": 10_000_000,
+                "payment_method": "bank_transfer",
+                "payment_status": "paid",
+                "payment_ref": "TX-55",
+                "status": "Đã giữ máy",
+            },
+            "items": [],
+            "history": [],
+            "warranties": [],
+            "allowed_next": ["Đang giao"],
+        },
+    )
+    monkeypatch.setattr(admin_routes, "confirm_order_payment_manual", lambda *a, **kw: {"id": 55})
+    with client.session_transaction() as sess:
+        sess["admin_user"] = {"id": 1, "username": "admin", "role": "admin"}
+
+    res_adm_pay = client.post(
+        "/admin/orders/55/confirm-payment",
+        data={"paid_amount": "10000000", "payment_ref": "VCB-55"},
+        follow_redirects=True,
+    )
+    assert res_adm_pay.status_code == 200
+    assert "Đã ghi nhận thanh toán đơn hàng thành công" in res_adm_pay.get_data(as_text=True)

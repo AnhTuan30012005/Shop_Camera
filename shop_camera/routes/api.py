@@ -18,12 +18,14 @@ from shop_camera.services.catalog import (
     list_categories,
     search_products,
 )
+from shop_camera.services.locations import list_provinces, list_wards
 from shop_camera.services.orders import (
     OrderError,
     create_order,
     get_order_detail,
     transition_order_status,
 )
+from shop_camera.services.sepay import SepayError, process_sepay_ipn
 from shop_camera.services.warranty import (
     ServiceTicketError,
     create_service_ticket,
@@ -75,6 +77,20 @@ def api_brands():
 def api_categories():
     """Lấy danh sách danh mục."""
     return jsonify({"items": list_categories()})
+
+
+@api_bp.route("/api/v1/locations/provinces")
+def api_location_provinces():
+    """Danh sách Tỉnh/Thành phố hành chính 2 cấp Việt Nam (provinces.open-api.vn/api/v2)."""
+    return jsonify({"items": list_provinces()})
+
+
+@api_bp.route("/api/v1/locations/provinces/<int:province_code>/wards")
+def api_location_wards(province_code: int):
+    """Danh sách Phường/Xã theo mã Tỉnh/Thành phố."""
+    if province_code <= 0:
+        return jsonify({"error": "Mã tỉnh/thành phố không hợp lệ."}), 400
+    return jsonify({"province_code": province_code, "items": list_wards(province_code)})
 
 
 @api_bp.route("/api/v1/products")
@@ -309,6 +325,20 @@ def api_update_service_ticket(ticket_id: int):
     except ServiceTicketError as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify({"ticket": ticket})
+
+
+@api_bp.route("/api/v1/payments/sepay/ipn", methods=["POST"])
+def api_sepay_ipn():
+    """Webhook IPN nhận thông báo kết quả thanh toán từ SePay (miễn CSRF)."""
+    payload = request.get_json(silent=True)
+    if payload is None and request.form:
+        payload = request.form.to_dict()
+    auth_header = request.headers.get("Authorization") or request.headers.get("X-Secret-Key") or ""
+    try:
+        result = process_sepay_ipn(auth_header, payload)
+        return jsonify({"success": True, "result": result}), 200
+    except SepayError as exc:
+        return jsonify({"success": False, "error": str(exc)}), exc.status
 
 
 @api_bp.route("/api/v1/openapi.json")

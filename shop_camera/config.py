@@ -32,6 +32,15 @@ class Config:
     DEPOSIT_THRESHOLD = 15_000_000
     DEPOSIT_RATE = 0.10
 
+    # Cấu hình Cổng thanh toán SePay (Sandbox mặc định)
+    SEPAY_ENV = os.environ.get("SEPAY_ENV", "sandbox").strip().lower()
+    SEPAY_MERCHANT_ID = os.environ.get("SEPAY_MERCHANT_ID", "").strip()
+    SEPAY_SECRET_KEY = os.environ.get("SEPAY_SECRET_KEY", "").strip()
+    SEPAY_IPN_SECRET_KEY = os.environ.get("SEPAY_IPN_SECRET_KEY", "").strip()
+    SEPAY_BANK_ACCOUNT = os.environ.get("SEPAY_BANK_ACCOUNT", "").strip()
+    SEPAY_BANK_CODE = os.environ.get("SEPAY_BANK_CODE", "").strip()
+    APP_BASE_URL = os.environ.get("APP_BASE_URL", "").strip().rstrip("/")
+
 
 class TestingConfig(Config):
     """Cấu hình cho môi trường kiểm thử tự động."""

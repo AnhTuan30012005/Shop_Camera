@@ -98,6 +98,12 @@
                         {% endif %}
                     </a>
                     <a class="header-action-pill"
+                       href="{{ url_for('shop.track_order') }}"
+                       {% if request.endpoint in ('shop.track_order', 'shop.order_confirmation') %}aria-current="page"{% endif %}>
+                        <i class="bi bi-truck"></i>
+                        <span>Đơn hàng</span>
+                    </a>
+                    <a class="header-action-pill"
                        href="{{ url_for('shop.warranty_lookup') }}"
                        {% if request.endpoint == 'shop.warranty_lookup' %}aria-current="page"{% endif %}>
                         <i class="bi bi-patch-check"></i>
@@ -112,7 +118,35 @@
                         <span class="header-count-badge">{{ cart_count }}</span>
                         {% endif %}
                     </a>
-                    {% if admin_user %}
+                    {% if customer_user %}
+                    <a class="header-action-pill"
+                       href="{{ url_for('shop.account_profile') }}"
+                       {% if request.endpoint in ('shop.account_profile', 'shop.account_login', 'shop.account_register') %}aria-current="page"{% endif %}>
+                        <i class="bi bi-person-check"></i>
+                        <span>{{ customer_user.full_name.split()[-1] }}</span>
+                    </a>
+                    {% else %}
+                    <a class="header-action-pill"
+                       href="{{ url_for('shop.account_login') }}"
+                       {% if request.endpoint in ('shop.account_profile', 'shop.account_login', 'shop.account_register') %}aria-current="page"{% endif %}>
+                        <i class="bi bi-person"></i>
+                        <span>Tài khoản</span>
+                    </a>
+                    {% endif %}
+                    {% if customer_user %}
+            <a class="mobile-drawer-link {% if request.endpoint == 'shop.account_profile' %}active{% endif %}"
+               href="{{ url_for('shop.account_profile') }}">
+                <span class="d-flex align-items-center gap-2"><i class="bi bi-person-check-fill text-danger"></i>Tài khoản ({{ customer_user.full_name }})</span>
+                <i class="bi bi-chevron-right text-muted"></i>
+            </a>
+            {% else %}
+            <a class="mobile-drawer-link {% if request.endpoint in ('shop.account_login', 'shop.account_register') %}active{% endif %}"
+               href="{{ url_for('shop.account_login') }}">
+                <span class="d-flex align-items-center gap-2"><i class="bi bi-person-fill text-danger"></i>Đăng nhập / Đăng ký</span>
+                <i class="bi bi-chevron-right text-muted"></i>
+            </a>
+            {% endif %}
+            {% if admin_user %}
                     <a class="header-action-pill" href="{{ url_for('admin.dashboard') }}">
                         <i class="bi bi-shield-lock"></i>
                         <span>Quản trị</span>
@@ -157,6 +191,11 @@
                 <i class="bi bi-chevron-right text-muted"></i>
                 {% endif %}
             </a>
+            <a class="mobile-drawer-link {% if request.endpoint in ('shop.track_order', 'shop.order_confirmation') %}active{% endif %}"
+               href="{{ url_for('shop.track_order') }}">
+                <span class="d-flex align-items-center gap-2"><i class="bi bi-truck text-danger"></i>Theo dõi đơn hàng</span>
+                <i class="bi bi-chevron-right text-muted"></i>
+            </a>
             <a class="mobile-drawer-link {% if request.endpoint == 'shop.warranty_lookup' %}active{% endif %}"
                href="{{ url_for('shop.warranty_lookup') }}">
                 <span class="d-flex align-items-center gap-2"><i class="bi bi-patch-check-fill text-danger"></i>Bảo hành &amp; Đặt lịch RMA</span>
@@ -171,6 +210,19 @@
                 <i class="bi bi-chevron-right text-muted"></i>
                 {% endif %}
             </a>
+            {% if customer_user %}
+            <a class="mobile-drawer-link {% if request.endpoint == 'shop.account_profile' %}active{% endif %}"
+               href="{{ url_for('shop.account_profile') }}">
+                <span class="d-flex align-items-center gap-2"><i class="bi bi-person-check-fill text-danger"></i>Tài khoản ({{ customer_user.full_name }})</span>
+                <i class="bi bi-chevron-right text-muted"></i>
+            </a>
+            {% else %}
+            <a class="mobile-drawer-link {% if request.endpoint in ('shop.account_login', 'shop.account_register') %}active{% endif %}"
+               href="{{ url_for('shop.account_login') }}">
+                <span class="d-flex align-items-center gap-2"><i class="bi bi-person-fill text-danger"></i>Đăng nhập / Đăng ký</span>
+                <i class="bi bi-chevron-right text-muted"></i>
+            </a>
+            {% endif %}
             {% if admin_user %}
             <a class="mobile-drawer-link" href="{{ url_for('admin.dashboard') }}">
                 <span class="d-flex align-items-center gap-2"><i class="bi bi-shield-lock-fill text-dark"></i>Bảng Quản trị</span>
@@ -228,6 +280,7 @@
                 <div class="text-white fw-semibold small mb-2">Dịch vụ &amp; Hỗ trợ</div>
                 <ul class="list-unstyled small mb-0 d-grid gap-1">
                     <li><a href="{{ url_for('shop.product_list') }}" class="text-decoration-none text-secondary">Máy ảnh &amp; Ống kính</a></li>
+                    <li><a href="{{ url_for('shop.track_order') }}" class="text-decoration-none text-secondary">Theo dõi đơn hàng</a></li>
                     <li><a href="{{ url_for('shop.compare_page') }}" class="text-decoration-none text-secondary">So sánh thông số</a></li>
                     <li><a href="{{ url_for('shop.warranty_lookup') }}" class="text-decoration-none text-secondary">Bảo hành &amp; Đặt lịch RMA</a></li>
                 </ul>

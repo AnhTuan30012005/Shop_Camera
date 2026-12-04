@@ -43,6 +43,10 @@ def create_order(
     email: str = "",
     delivery_method: str = "ship",
     shipping_address: str,
+    shipping_province: str = "",
+    shipping_ward: str = "",
+    shipping_street: str = "",
+    customer_id: int | None = None,
     payment_method: str = "cod",
     note: str = "",
 ) -> dict[str, Any]:
@@ -191,19 +195,24 @@ def create_order(
             cur.execute(
                 """
                 INSERT INTO orders (
-                    order_code, customer_name, phone, email, delivery_method,
-                    shipping_address, payment_method, subtotal, shipping_fee,
+                    order_code, customer_id, customer_name, phone, email, delivery_method,
+                    shipping_address, shipping_province, shipping_ward, shipping_street,
+                    payment_method, subtotal, shipping_fee,
                     deposit_amount, total_amount, note, status
-                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'Chờ xác nhận')
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'Chờ xác nhận')
                 RETURNING *
                 """,
                 (
                     order_code,
+                    customer_id,
                     customer_name.strip(),
                     phone.strip(),
                     email.strip(),
                     delivery_method,
                     shipping_address.strip(),
+                    shipping_province.strip(),
+                    shipping_ward.strip(),
+                    shipping_street.strip(),
                     payment_method,
                     subtotal,
                     shipping_fee,
@@ -298,6 +307,54 @@ def get_order_detail(order_id: int | None = None, order_code: str | None = None)
         "warranties": warranties,
         "allowed_next": VALID_TRANSITIONS.get(order["status"], []),
     }
+
+
+def lookup_orders(query: str) -> list[dict[str, Any]]:
+    """Tra cứu đơn hàng theo Mã đơn hàng chính xác hoặc Số điện thoại đặt hàng."""
+    clean = (query or "").strip()
+    if not clean:
+        return []
+    rows = fetch_all(
+        """
+        SELECT o.*,
+               COALESCE((SELECT SUM(oi.quantity) FROM order_items oi WHERE oi.order_id = o.id), 0) AS item_count,
+               COALESCE((SELECT MIN(oi.product_name_snapshot) FROM order_items oi WHERE oi.order_id = o.id), '') AS first_item
+        FROM orders o
+        WHERE UPPER(o.order_code) = UPPER(%s) OR o.phone = %s
+        ORDER BY o.created_at DESC, o.id DESC
+        LIMIT 20
+        """,
+        (clean, clean),
+    )
+    return rows
+
+
+def cancel_customer_order(
+    *,
+    order_code: str,
+    phone: str = "",
+    customer_id: int | None = None,
+) -> dict[str, Any]:
+    """Cho phép khách tự hủy đơn hàng đang ở trạng thái 'Chờ xác nhận' (hoàn kho & trả Serial)."""
+    order = fetch_one("SELECT * FROM orders WHERE order_code = %s", (order_code.strip(),))
+    if not order:
+        raise OrderError(f"Không tìm thấy đơn hàng {order_code}.")
+    if order["status"] != "Chờ xác nhận":
+        raise OrderError(
+            f"Đơn {order['order_code']} hiện ở trạng thái '{order['status']}', chỉ hủy được khi còn 'Chờ xác nhận'."
+        )
+    owner_ok = (customer_id is not None and order.get("customer_id") == customer_id) or (
+        phone.strip() and phone.strip() == str(order.get("phone") or "").strip()
+    )
+    if not owner_ok:
+        raise OrderError("Số điện thoại xác nhận không khớp với người đặt đơn.")
+
+    return transition_order_status(
+        order_id=order["id"],
+        new_status="Đã huỷ",
+        note="Khách hàng tự hủy đơn trực tuyến",
+        changed_by="customer",
+    )
 
 
 def list_orders(

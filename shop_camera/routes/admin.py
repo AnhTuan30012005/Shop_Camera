@@ -33,6 +33,11 @@ from shop_camera.services.catalog import (
     list_categories,
     search_products,
 )
+from shop_camera.services.customers import (
+    CustomerError,
+    admin_list_customers,
+    toggle_customer_active,
+)
 from shop_camera.services.orders import (
     OrderError,
     assign_order_item_serial,
@@ -40,6 +45,7 @@ from shop_camera.services.orders import (
     list_orders,
     transition_order_status,
 )
+from shop_camera.services.sepay import SepayError, confirm_order_payment_manual
 from shop_camera.services.warranty import (
     SERVICE_TYPE_LABELS,
     TICKET_STATUS_LABELS,
@@ -430,6 +436,28 @@ def order_detail(order_id: int):
     )
 
 
+@admin_bp.route("/orders/<int:order_id>/confirm-payment", methods=["POST"])
+@admin_required
+def order_confirm_payment(order_id: int):
+    """Admin xác nhận thủ công đã nhận tiền chuyển khoản / tiền cọc của đơn hàng."""
+    paid_amount_raw = request.form.get("paid_amount")
+    payment_ref = (request.form.get("payment_ref") or "").strip()
+    paid_amount = int(paid_amount_raw) if paid_amount_raw and paid_amount_raw.isdigit() else None
+    admin_obj = session.get("admin_user")
+    changed_by = admin_obj.get("username", "admin") if isinstance(admin_obj, dict) else str(admin_obj or "admin")
+    try:
+        confirm_order_payment_manual(
+            order_id,
+            paid_amount=paid_amount,
+            payment_ref=payment_ref,
+            changed_by=changed_by,
+        )
+        flash("Đã ghi nhận thanh toán đơn hàng thành công.", "success")
+    except SepayError as exc:
+        flash(str(exc), "danger")
+    return redirect(url_for("admin.order_detail", order_id=order_id))
+
+
 @admin_bp.route("/orders/<int:order_id>/assign-serial", methods=["POST"])
 @admin_required
 def assign_serial(order_id: int):
@@ -484,3 +512,31 @@ def update_ticket(ticket_id: int):
     except ServiceTicketError as exc:
         flash(str(exc), "danger")
     return redirect(url_for("admin.tickets"))
+
+
+@admin_bp.route("/customers")
+@admin_required
+def customers():
+    """Quản lý danh sách khách hàng, số đơn đã đặt và trạng thái tài khoản."""
+    q = request.args.get("q", "").strip()
+    page = request.args.get("page", 1, type=int)
+    data = admin_list_customers(q=q, page=page, per_page=15)
+    return render_template(
+        "admin/customers.html",
+        customers=data["items"],
+        pagination=data,
+        q=q,
+    )
+
+
+@admin_bp.route("/customers/<int:customer_id>/toggle", methods=["POST"])
+@admin_required
+def toggle_customer(customer_id: int):
+    """Khóa hoặc mở khóa tài khoản khách hàng."""
+    try:
+        updated = toggle_customer_active(customer_id)
+        state_txt = "kích hoạt lại" if updated["is_active"] else "tạm khóa"
+        flash(f"Đã {state_txt} tài khoản khách hàng {updated['full_name']}.", "info")
+    except CustomerError as exc:
+        flash(str(exc), "danger")
+    return redirect(url_for("admin.customers"))

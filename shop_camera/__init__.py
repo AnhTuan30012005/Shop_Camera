@@ -92,6 +92,7 @@ def create_app(config_class: type[Config] = Config, skip_db_init: bool = False) 
             "pending_orders_count": pending_orders_count,
             "pending_tickets_count": pending_tickets_count,
             "admin_user": session.get("admin_user"),
+            "customer_user": session.get("customer_user"),
         }
 
     app.register_blueprint(shop_bp)

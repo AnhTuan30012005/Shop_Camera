@@ -53,6 +53,11 @@
                 <span class="badge bg-danger text-white rounded-pill">{{ pending_tickets_count }}</span>
                 {% endif %}
             </a>
+            <a href="{{ url_for('admin.customers') }}"
+               class="admin-nav-link {% if request.endpoint == 'admin.customers' %}active{% endif %}"
+               {% if request.endpoint == 'admin.customers' %}aria-current="page"{% endif %}>
+                <span><i class="bi bi-people me-2"></i>Khách hàng</span>
+            </a>
             <a href="{{ url_for('admin.brands') }}"
                class="admin-nav-link {% if request.endpoint == 'admin.brands' %}active{% endif %}"
                {% if request.endpoint == 'admin.brands' %}aria-current="page"{% endif %}>

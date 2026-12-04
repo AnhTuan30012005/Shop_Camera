@@ -91,9 +91,38 @@
                 <div><strong>Nhận hàng:</strong> {{ order.delivery_method }}</div>
                 <div><strong>Địa chỉ:</strong> {{ order.shipping_address }}</div>
                 <div><strong>Thanh toán:</strong> {{ order.payment_method }}</div>
+                <div>
+                    <strong>Trạng thái TT:</strong>
+                    {% if order.get('payment_status') == 'paid' %}
+                    <span class="sc-badge sc-badge-green">Đã thanh toán</span>
+                    {% elif order.get('payment_status') == 'partial' %}
+                    <span class="sc-badge sc-badge-blue">Đã cọc {{ order.get('paid_amount', 0) | vnd }}</span>
+                    {% else %}
+                    <span class="sc-badge bg-warning-subtle text-dark">Chưa thanh toán</span>
+                    {% endif %}
+                </div>
+                {% if order.get('payment_ref') %}
+                <div><strong>Mã GD SePay:</strong> <code>{{ order.payment_ref }}</code></div>
+                {% endif %}
                 <div><strong>Tổng tiền:</strong> <span class="retail-price">{{ order.total_amount | vnd }}</span></div>
             </div>
         </div>
+
+        {% if order.get('payment_status', 'unpaid') != 'paid' and order.status != 'Đã huỷ' %}
+        <div class="sc-card p-3 mb-4">
+            <h2 class="h6 fw-bold mb-2">Xác nhận Thu tiền CK / Tiền cọc</h2>
+            <form method="POST" action="{{ url_for('admin.order_confirm_payment', order_id=order.id) }}" class="d-grid gap-2">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="number" name="paid_amount" class="form-control form-control-sm" min="1"
+                       value="{{ order.deposit_amount if order.payment_method == 'deposit_store' and order.deposit_amount else order.total_amount }}"
+                       placeholder="Số tiền đã nhận (VND)">
+                <input type="text" name="payment_ref" class="form-control form-control-sm" placeholder="Mã tham chiếu giao dịch (nếu có)...">
+                <button type="submit" class="btn btn-outline-success btn-sm fw-semibold">
+                    <i class="bi bi-check2-circle me-1"></i>Xác nhận đã thu tiền
+                </button>
+            </form>
+        </div>
+        {% endif %}
 
         {% if allowed_next %}
         <div class="sc-card p-3 mb-4">

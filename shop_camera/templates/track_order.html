@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}Theo dõi Đơn hàng · Shop_Camera{% endblock %}
+
+{% block content %}
+<div class="sc-card p-3 p-lg-4 mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+            <h1 class="h4 fw-bold mb-1"><i class="bi bi-truck text-danger me-2"></i>Theo dõi Trạng thái Đơn hàng</h1>
+            <p class="small text-muted mb-0">Nhập mã đơn hàng (ví dụ: <code>CAM-20261204-...</code>) hoặc số điện thoại đặt mua để xem tiến độ xử lý &amp; thanh toán.</p>
+        </div>
+        <a href="{{ url_for('shop.warranty_lookup') }}" class="btn btn-outline-dark btn-sm touch-btn px-3">
+            <i class="bi bi-patch-check me-1"></i>Tra cứu Bảo hành
+        </a>
+    </div>
+
+    <form method="GET" action="{{ url_for('shop.track_order') }}" class="row g-2 mb-4">
+        <div class="col-md-9">
+            <input type="search"
+                   name="q"
+                   value="{{ q }}"
+                   class="form-control touch-input"
+                   placeholder="Nhập mã đơn hàng CAM-... hoặc số điện thoại 10 số..."
+                   aria-label="Mã đơn hàng hoặc số điện thoại"
+                   required>
+        </div>
+        <div class="col-md-3 d-grid">
+            <button type="submit" class="btn btn-retail touch-btn">
+                <i class="bi bi-search me-1"></i>Kiểm tra đơn
+            </button>
+        </div>
+    </form>
+
+    {% if q %}
+        <h2 class="h6 fw-bold mb-3">Kết quả tìm kiếm ({{ orders|length }})</h2>
+        {% if orders %}
+        <div class="d-grid gap-3">
+            {% for o in orders %}
+            <article class="border rounded-3 p-3 bg-light">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                    <div>
+                        <a href="{{ url_for('shop.order_confirmation', order_code=o.order_code) }}" class="fw-bold text-decoration-none fs-6">
+                            {{ o.order_code }}
+                        </a>
+                        <div class="small text-muted">
+                            Khách: <strong>{{ o.customer_name }}</strong> · {{ o.phone }} · Đặt lúc {{ o.created_at.strftime('%d/%m/%Y %H:%M') if o.created_at else '' }}
+                        </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1 align-items-center">
+                        {% if o.status == 'Hoàn tất' %}
+                        <span class="sc-badge sc-badge-green">{{ o.status }}</span>
+                        {% elif o.status == 'Đã huỷ' %}
+                        <span class="sc-badge sc-badge-muted">{{ o.status }}</span>
+                        {% elif o.status == 'Đang giao' or o.status == 'Đã giữ máy' %}
+                        <span class="sc-badge sc-badge-blue">{{ o.status }}</span>
+                        {% else %}
+                        <span class="sc-badge sc-badge-amber">{{ o.status }}</span>
+                        {% endif %}
+
+                        {% if o.get('payment_status') == 'paid' %}
+                        <span class="sc-badge sc-badge-green">Đã thanh toán</span>
+                        {% elif o.get('payment_status') == 'partial' %}
+                        <span class="sc-badge sc-badge-blue">Đã cọc</span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="small text-muted mb-3">
+                    <div><i class="bi bi-camera me-1"></i>{{ o.first_item or 'Thiết bị nhiếp ảnh' }}{% if o.item_count|int > 1 %} (Tổng {{ o.item_count }} sản phẩm){% endif %}</div>
+                    <div><i class="bi bi-geo-alt me-1"></i>{{ 'Nhận tại shop: ' if o.delivery_method == 'pickup' else 'Giao tới: ' }}{{ o.shipping_address }}</div>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top">
+                    <div>
+                        <span class="small text-muted">Tổng thanh toán:</span>
+                        <strong class="retail-price ms-1">{{ o.total_amount | vnd }}</strong>
+                    </div>
+                    <a href="{{ url_for('shop.order_confirmation', order_code=o.order_code) }}" class="btn btn-sm btn-outline-dark">
+                        Xem chi tiết &amp; Timeline <i class="bi bi-arrow-right ms-1"></i>
+                    </a>
+                </div>
+            </article>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center py-4 text-muted">
+            <i class="bi bi-inbox fs-2 d-block mb-2 opacity-50"></i>
+            <p class="small mb-0">Không tìm thấy đơn hàng nào khớp với <strong>“{{ q }}”</strong>. Kiểm tra lại mã đơn <code>CAM-...</code> hoặc số điện thoại 10 chữ số.</p>
+        </div>
+        {% endif %}
+    {% else %}
+        <div class="p-3 rounded-3 bg-light border small text-muted">
+            <i class="bi bi-info-circle me-1"></i>Mẹo: Bạn có thể nhập <strong>Số điện thoại đặt hàng</strong> để xem tất cả đơn hàng đã tạo bằng số đó, hoặc nhập đúng <strong>Mã đơn hàng</strong> in trên biên nhận.
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

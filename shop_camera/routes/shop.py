@@ -2,7 +2,14 @@
 
 from flask import Blueprint, abort, flash, redirect, render_template, request, session, url_for
 
-from shop_camera.forms import CheckoutForm, ProductReviewForm, ServiceTicketForm
+from shop_camera.forms import (
+    CheckoutForm,
+    CustomerAddressForm,
+    CustomerLoginForm,
+    CustomerRegisterForm,
+    ProductReviewForm,
+    ServiceTicketForm,
+)
 from shop_camera.services.cart import get_cart_details, make_cart_key, parse_cart_key
 from shop_camera.services.catalog import (
     add_product_review,
@@ -14,7 +21,25 @@ from shop_camera.services.catalog import (
     list_mount_types,
     search_products,
 )
-from shop_camera.services.orders import OrderError, create_order, get_order_detail
+from shop_camera.services.customers import (
+    CustomerError,
+    add_customer_address,
+    authenticate_customer,
+    delete_customer_address,
+    get_customer_by_id,
+    list_customer_addresses,
+    list_customer_orders,
+    register_customer,
+    set_default_customer_address,
+)
+from shop_camera.services.orders import (
+    OrderError,
+    cancel_customer_order,
+    create_order,
+    get_order_detail,
+    lookup_orders,
+)
+from shop_camera.services.sepay import build_sepay_payment_context
 from shop_camera.services.warranty import (
     SERVICE_TYPE_LABELS,
     TICKET_STATUS_LABELS,
@@ -286,7 +311,54 @@ def checkout():
         return redirect(url_for("shop.product_list"))
 
     form = CheckoutForm()
+    customer_user = session.get("customer_user")
+    saved_addresses = list_customer_addresses(customer_user["id"]) if customer_user else []
+
+    if request.method == "GET" and customer_user:
+        form.customer_name.data = form.customer_name.data or customer_user.get("full_name", "")
+        form.phone.data = form.phone.data or customer_user.get("phone", "")
+        form.email.data = form.email.data or customer_user.get("email", "")
+        if saved_addresses:
+            default_addr = saved_addresses[0]
+            form.province_name.data = default_addr["province_name"]
+            form.ward_name.data = default_addr["ward_name"]
+            form.street_address.data = default_addr["street_address"]
+
     if form.validate_on_submit():
+        delivery_method = form.delivery_method.data or "ship"
+        province_name = (form.province_name.data or "").strip()
+        ward_name = (form.ward_name.data or "").strip()
+        street_address = (form.street_address.data or "").strip()
+
+        saved_id_raw = (form.saved_address_id.data or "").strip()
+        if delivery_method == "ship" and customer_user and saved_id_raw.isdigit():
+            chosen = next((a for a in saved_addresses if a["id"] == int(saved_id_raw)), None)
+            if chosen:
+                province_name = chosen["province_name"]
+                ward_name = chosen["ward_name"]
+                street_address = chosen["street_address"]
+
+        if delivery_method == "pickup":
+            shipping_address = (
+                (form.pickup_branch.data or "").strip()
+                or (form.shipping_address.data or "").strip()
+                or "77 Nguyễn Huệ, TP. Huế"
+            )
+            province_name = ""
+            ward_name = ""
+            street_address = shipping_address
+        else:
+            if province_name and ward_name and len(street_address) >= 3:
+                shipping_address = f"{street_address}, {ward_name}, {province_name}"
+            else:
+                if not province_name:
+                    form.province_name.errors.append("Vui lòng chọn Tỉnh / Thành phố.")
+                if not ward_name:
+                    form.ward_name.errors.append("Vui lòng chọn Phường / Xã.")
+                if len(street_address) < 3:
+                    form.street_address.errors.append("Vui lòng nhập số nhà, tên đường cụ thể (tối thiểu 3 ký tự).")
+                return render_template("checkout.html", form=form, cart=cart_data, saved_addresses=saved_addresses)
+
         quantities = {
             item.get("key", item["product"]["id"]): int(item["quantity"])
             for item in cart_data["items"]
@@ -297,20 +369,193 @@ def checkout():
                 customer_name=form.customer_name.data or "",
                 phone=form.phone.data or "",
                 email=form.email.data or "",
-                delivery_method=form.delivery_method.data or "ship",
-                shipping_address=form.shipping_address.data or "",
+                delivery_method=delivery_method,
+                shipping_address=shipping_address,
+                shipping_province=province_name,
+                shipping_ward=ward_name,
+                shipping_street=street_address,
+                customer_id=customer_user["id"] if customer_user else None,
                 payment_method=form.payment_method.data or "cod",
                 note=form.note.data or "",
             )
         except OrderError as exc:
             flash(str(exc), "danger")
-            return render_template("checkout.html", form=form, cart=cart_data)
+            return render_template("checkout.html", form=form, cart=cart_data, saved_addresses=saved_addresses)
 
         session.pop("cart", None)
         flash(f"Đặt hàng thành công! Mã đơn hàng của bạn là {order['order_code']}.", "success")
         return redirect(url_for("shop.order_confirmation", order_code=order["order_code"]))
 
-    return render_template("checkout.html", form=form, cart=cart_data)
+    return render_template("checkout.html", form=form, cart=cart_data, saved_addresses=saved_addresses)
+
+
+@shop_bp.route("/orders/track")
+def track_order():
+    """Trang tra cứu & theo dõi trạng thái đơn hàng dành cho khách hàng."""
+    q = request.args.get("q", "").strip()
+    orders = lookup_orders(q) if q else []
+    return render_template("track_order.html", q=q, orders=orders)
+
+
+@shop_bp.route("/orders/<order_code>/cancel", methods=["POST"])
+def cancel_my_order(order_code: str):
+    """Khách hàng tự hủy đơn đang 'Chờ xác nhận' với xác thực số điện thoại hoặc tài khoản."""
+    confirm_phone = request.form.get("confirm_phone", "").strip()
+    customer_user = session.get("customer_user")
+    try:
+        cancel_customer_order(
+            order_code=order_code,
+            phone=confirm_phone,
+            customer_id=customer_user["id"] if customer_user else None,
+        )
+        flash(f"Đã hủy đơn {order_code} và hoàn trả tồn kho.", "info")
+    except OrderError as exc:
+        flash(str(exc), "danger")
+    return redirect(url_for("shop.order_confirmation", order_code=order_code))
+
+
+@shop_bp.route("/account/login", methods=["GET", "POST"])
+def account_login():
+    """Đăng nhập tài khoản khách hàng."""
+    if session.get("customer_user"):
+        return redirect(url_for("shop.account_profile"))
+    form = CustomerLoginForm()
+    if form.validate_on_submit():
+        try:
+            cust = authenticate_customer(form.identifier.data or "", form.password.data or "")
+            session["customer_user"] = {
+                "id": cust["id"],
+                "full_name": cust["full_name"],
+                "phone": cust["phone"],
+                "email": cust["email"],
+            }
+            flash(f"Chào mừng {cust['full_name']} quay lại!", "success")
+            next_url = request.args.get("next", "").strip()
+            if next_url.startswith("/") and not next_url.startswith("//"):
+                return redirect(next_url)
+            return redirect(url_for("shop.account_profile"))
+        except CustomerError as exc:
+            flash(str(exc), "danger")
+    return render_template("account/login.html", form=form)
+
+
+@shop_bp.route("/account/register", methods=["GET", "POST"])
+def account_register():
+    """Đăng ký tài khoản khách hàng mới."""
+    if session.get("customer_user"):
+        return redirect(url_for("shop.account_profile"))
+    form = CustomerRegisterForm()
+    if form.validate_on_submit():
+        try:
+            cust = register_customer(
+                full_name=form.full_name.data or "",
+                phone=form.phone.data or "",
+                email=form.email.data or "",
+                password=form.password.data or "",
+            )
+            session["customer_user"] = {
+                "id": cust["id"],
+                "full_name": cust["full_name"],
+                "phone": cust["phone"],
+                "email": cust["email"],
+            }
+            flash(f"Tạo tài khoản thành công! Xin chào {cust['full_name']}.", "success")
+            return redirect(url_for("shop.account_profile"))
+        except CustomerError as exc:
+            flash(str(exc), "danger")
+    return render_template("account/register.html", form=form)
+
+
+@shop_bp.route("/account/logout", methods=["POST"])
+def account_logout():
+    """Đăng xuất tài khoản khách hàng."""
+    session.pop("customer_user", None)
+    flash("Bạn đã đăng xuất tài khoản khách hàng.", "info")
+    return redirect(url_for("shop.product_list"))
+
+
+@shop_bp.route("/account")
+def account_profile():
+    """Trang tài khoản khách hàng: Hồ sơ, Sổ địa chỉ hành chính & Đơn hàng đã đặt."""
+    cust_sess = session.get("customer_user")
+    if not cust_sess:
+        flash("Vui lòng đăng nhập để xem đơn hàng và sổ địa chỉ.", "warning")
+        return redirect(url_for("shop.account_login", next="/account"))
+
+    customer = get_customer_by_id(cust_sess["id"])
+    if not customer:
+        session.pop("customer_user", None)
+        return redirect(url_for("shop.account_login"))
+
+    orders = list_customer_orders(customer["id"])
+    addresses = list_customer_addresses(customer["id"])
+    addr_form = CustomerAddressForm(
+        recipient_name=customer["full_name"],
+        phone=customer["phone"],
+    )
+    return render_template(
+        "account/profile.html",
+        customer=customer,
+        orders=orders,
+        addresses=addresses,
+        addr_form=addr_form,
+    )
+
+
+@shop_bp.route("/account/addresses/add", methods=["POST"])
+def account_add_address():
+    """Thêm địa chỉ giao hàng mới vào sổ địa chỉ khách."""
+    cust_sess = session.get("customer_user")
+    if not cust_sess:
+        return redirect(url_for("shop.account_login", next="/account"))
+    form = CustomerAddressForm()
+    if form.validate_on_submit():
+        try:
+            add_customer_address(
+                cust_sess["id"],
+                recipient_name=form.recipient_name.data or "",
+                phone=form.phone.data or "",
+                province_name=form.province_name.data or "",
+                ward_name=form.ward_name.data or "",
+                street_address=form.street_address.data or "",
+                is_default=bool(form.is_default.data),
+            )
+            flash("Đã lưu địa chỉ giao hàng mới.", "success")
+        except CustomerError as exc:
+            flash(str(exc), "danger")
+    else:
+        for err_list in form.errors.values():
+            for msg in err_list:
+                flash(msg, "warning")
+    return redirect(url_for("shop.account_profile"))
+
+
+@shop_bp.route("/account/addresses/<int:addr_id>/default", methods=["POST"])
+def account_default_address(addr_id: int):
+    """Đặt địa chỉ mặc định."""
+    cust_sess = session.get("customer_user")
+    if not cust_sess:
+        return redirect(url_for("shop.account_login"))
+    try:
+        set_default_customer_address(cust_sess["id"], addr_id)
+        flash("Đã cập nhật địa chỉ mặc định.", "success")
+    except CustomerError as exc:
+        flash(str(exc), "danger")
+    return redirect(url_for("shop.account_profile"))
+
+
+@shop_bp.route("/account/addresses/<int:addr_id>/delete", methods=["POST"])
+def account_delete_address(addr_id: int):
+    """Xóa địa chỉ khỏi sổ địa chỉ."""
+    cust_sess = session.get("customer_user")
+    if not cust_sess:
+        return redirect(url_for("shop.account_login"))
+    try:
+        delete_customer_address(cust_sess["id"], addr_id)
+        flash("Đã xóa địa chỉ khỏi sổ địa chỉ.", "info")
+    except CustomerError as exc:
+        flash(str(exc), "danger")
+    return redirect(url_for("shop.account_profile"))
 
 
 @shop_bp.route("/orders/<order_code>")
@@ -319,13 +564,40 @@ def order_confirmation(order_code: str):
     detail = get_order_detail(order_code=order_code)
     if not detail:
         abort(404, description=f"Không tìm thấy đơn hàng {order_code}.")
+    sepay_ctx = build_sepay_payment_context(
+        detail["order"],
+        request_base_url=request.url_root.rstrip("/"),
+    )
     return render_template(
         "order_success.html",
         order=detail["order"],
         items=detail["items"],
         history=detail["history"],
         warranties=detail["warranties"],
+        sepay=sepay_ctx,
     )
+
+
+@shop_bp.route("/payments/sepay/return")
+def sepay_return():
+    """Trang khách quay về từ cổng SePay; trạng thái chính thức chỉ chốt qua IPN."""
+    order_code = (request.args.get("order") or "").strip().upper()
+    status = (request.args.get("status") or "").strip().lower()
+    if status == "success":
+        flash(
+            "Giao dịch tại SePay đã hoàn tất gửi lệnh. Hệ thống đang đồng bộ xác nhận tự động qua IPN (hoặc kiểm tra trạng thái đơn ngay bên dưới).",
+            "success",
+        )
+    elif status == "cancel":
+        flash("Bạn đã huỷ thao tác thanh toán tại cổng SePay.", "warning")
+    else:
+        flash(
+            "Thanh toán trực tuyến chưa hoàn thành hoặc bị gián đoạn. Bạn có thể thử lại hoặc chuyển khoản thủ công theo mã đơn.",
+            "danger",
+        )
+    if order_code:
+        return redirect(url_for("shop.order_confirmation", order_code=order_code))
+    return redirect(url_for("shop.track_order"))
 
 
 @shop_bp.route("/warranty")
