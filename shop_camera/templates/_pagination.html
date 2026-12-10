@@ -1,0 +1,55 @@
+{% macro render_pagination(pagination, endpoint, params={}, aria_label='Phân trang', nav_class='mt-4 d-flex justify-content-center', ul_class='pagination sc-pagination flex-wrap justify-content-center mb-0') %}
+{% if pagination and pagination.total_pages is defined and pagination.total_pages > 1 %}
+{% set cur_page = pagination.page %}
+{% set total_pg = pagination.total_pages %}
+{% set has_prev = pagination.has_prev if pagination.has_prev is defined else (cur_page > 1) %}
+{% set has_next = pagination.has_next if pagination.has_next is defined else (cur_page < total_pg) %}
+{% set start_pg = [1, cur_page - 2] | max %}
+{% set end_pg = [total_pg, cur_page + 2] | min %}
+<nav class="{{ nav_class }}" aria-label="{{ aria_label }}">
+    <ul class="{{ ul_class }}">
+        <li class="page-item {% if not has_prev %}disabled{% endif %}">
+            {% if has_prev %}
+            <a class="page-link" href="{{ url_for(endpoint, page=cur_page - 1, **params) }}">Trước</a>
+            {% else %}
+            <span class="page-link" aria-disabled="true">Trước</span>
+            {% endif %}
+        </li>
+
+        {% if start_pg > 1 %}
+        <li class="page-item">
+            <a class="page-link tabular-nums" href="{{ url_for(endpoint, page=1, **params) }}">1</a>
+        </li>
+        {% if start_pg > 2 %}
+        <li class="page-item disabled"><span class="page-link">...</span></li>
+        {% endif %}
+        {% endif %}
+
+        {% for pg in range(start_pg, end_pg + 1) %}
+        <li class="page-item {% if pg == cur_page %}active{% endif %}">
+            <a class="page-link tabular-nums"
+               href="{{ url_for(endpoint, page=pg, **params) }}"
+               {% if pg == cur_page %}aria-current="page"{% endif %}>{{ pg }}</a>
+        </li>
+        {% endfor %}
+
+        {% if end_pg < total_pg %}
+        {% if end_pg < total_pg - 1 %}
+        <li class="page-item disabled"><span class="page-link">...</span></li>
+        {% endif %}
+        <li class="page-item">
+            <a class="page-link tabular-nums" href="{{ url_for(endpoint, page=total_pg, **params) }}">{{ total_pg }}</a>
+        </li>
+        {% endif %}
+
+        <li class="page-item {% if not has_next %}disabled{% endif %}">
+            {% if has_next %}
+            <a class="page-link" href="{{ url_for(endpoint, page=cur_page + 1, **params) }}">Sau</a>
+            {% else %}
+            <span class="page-link" aria-disabled="true">Sau</span>
+            {% endif %}
+        </li>
+    </ul>
+</nav>
+{% endif %}
+{% endmacro %}

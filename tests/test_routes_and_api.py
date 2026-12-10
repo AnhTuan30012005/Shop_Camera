@@ -1428,3 +1428,94 @@ def test_feedback_upgrades_card_cta_category_images_marquee_and_review_gate(clie
     assert len(saved_calls) == 1
     assert saved_calls[0]["order_id"] == 77
     assert saved_calls[0]["customer_id"] == 15
+
+
+def test_pagination_windowing_filter_preservation_and_admin_pages(client, monkeypatch):
+    _patch_catalog(monkeypatch)
+    monkeypatch.setattr(
+        shop_routes,
+        "search_products",
+        lambda **kw: {
+            "items": [SAMPLE_PRODUCT],
+            "total": 240,
+            "page": 3,
+            "per_page": 12,
+            "total_pages": 20,
+            "has_prev": True,
+            "has_next": True,
+        },
+    )
+    res_shop = client.get("/products?condition=used&page=3")
+    shop_html = res_shop.get_data(as_text=True)
+    assert res_shop.status_code == 200
+    assert "condition=used" in shop_html
+    assert "page=20" in shop_html
+    assert "page=10" not in shop_html
+
+    with client.session_transaction() as sess:
+        sess["admin_user"] = {"id": 1, "username": "admin", "role": "admin"}
+
+    monkeypatch.setattr(
+        admin_routes,
+        "search_products",
+        lambda **kw: {
+            "items": [SAMPLE_PRODUCT],
+            "total": 984,
+            "page": 5,
+            "per_page": 8,
+            "total_pages": 123,
+            "has_prev": True,
+            "has_next": True,
+        },
+    )
+    monkeypatch.setattr(admin_routes, "list_brands", lambda: [{"id": 1, "name": "Sony", "slug": "sony"}])
+    monkeypatch.setattr(admin_routes, "list_categories", lambda: [{"id": 1, "name": "Máy ảnh", "slug": "may-anh"}])
+    res_ap = client.get("/admin/products?condition=used&stock_filter=low&page=5")
+    ap_html = res_ap.get_data(as_text=True)
+    assert res_ap.status_code == 200
+    assert "page=123" in ap_html
+    assert "page=50" not in ap_html
+    assert "condition=used" in ap_html
+    assert "stock_filter=low" in ap_html
+
+    monkeypatch.setattr(
+        admin_routes,
+        "list_orders",
+        lambda **kw: {
+            "items": [],
+            "page": 2,
+            "per_page": 10,
+            "total_pages": 4,
+            "has_prev": True,
+            "has_next": True,
+            "status_counts": {},
+            "total_all": 35,
+            "filtered_count": 35,
+            "filtered_value": 0,
+        },
+    )
+    res_ao = client.get("/admin/orders?status=Ch%E1%BB%9D+x%C3%A1c+nh%E1%BA%ADn&page=2")
+    ao_html = res_ao.get_data(as_text=True)
+    assert res_ao.status_code == 200
+    assert "Phân trang danh sách đơn hàng" in ao_html
+    assert "page=4" in ao_html
+
+    monkeypatch.setattr(
+        admin_routes,
+        "admin_list_customers",
+        lambda **kw: {
+            "items": [],
+            "total": 32,
+            "page": 2,
+            "per_page": 15,
+            "total_pages": 3,
+            "has_prev": True,
+            "has_next": True,
+        },
+    )
+    res_ac = client.get("/admin/customers?q=090&page=2")
+    ac_html = res_ac.get_data(as_text=True)
+    assert res_ac.status_code == 200
+    assert "Phân trang danh sách khách hàng" in ac_html
+    assert "q=090" in ac_html
+    assert "page=3" in ac_html

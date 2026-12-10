@@ -78,4 +78,14 @@
         </tbody>
     </table>
 </div>
+
+{% from '_pagination.html' import render_pagination %}
+{{ render_pagination(
+    pagination,
+    'admin.orders',
+    params={'status': status_tab, 'q': q},
+    aria_label='Phân trang danh sách đơn hàng',
+    nav_class='mt-3 d-flex justify-content-center',
+    ul_class='pagination pagination-sm flex-wrap justify-content-center mb-0'
+) }}
 {% endblock %}

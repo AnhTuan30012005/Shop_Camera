@@ -429,42 +429,24 @@ filters.price_range else 0) %}
             {% endfor %}
         </div>
 
-        {% if pagination.total_pages > 1 %}
+        {% from '_pagination.html' import render_pagination %}
         {% set hv = '1' if filters.get('has_video') else '' %}
-        {% set start_pg = [1, pagination.page - 2] | max %}
-        {% set end_pg = [pagination.total_pages, pagination.page + 2] | min %}
-        <nav class="mt-4 d-flex justify-content-center" aria-label="Phân trang danh sách sản phẩm">
-            <ul class="pagination sc-pagination flex-wrap justify-content-center mb-0">
-                <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
-                    <a class="page-link"
-                        href="{{ url_for('shop.product_list', page=pagination.page - 1, q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), has_video=hv, price_range=filters.price_range, sort=filters.sort) }}">Trước</a>
-                </li>
-                {% if start_pg > 1 %}
-                <li class="page-item"><a class="page-link"
-                        href="{{ url_for('shop.product_list', page=1, q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), has_video=hv, price_range=filters.price_range, sort=filters.sort) }}">1</a>
-                </li>
-                {% if start_pg > 2 %}<li class="page-item disabled"><span class="page-link">...</span></li>{% endif %}
-                {% endif %}
-                {% for pg in range(start_pg, end_pg + 1) %}
-                <li class="page-item {% if pg == pagination.page %}active{% endif %}">
-                    <a class="page-link tabular-nums"
-                        href="{{ url_for('shop.product_list', page=pg, q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), has_video=hv, price_range=filters.price_range, sort=filters.sort) }}">{{
-                        pg }}</a>
-                </li>
-                {% endfor %}
-                {% if end_pg < pagination.total_pages %} {% if end_pg < pagination.total_pages - 1 %}<li
-                    class="page-item disabled"><span class="page-link">...</span></li>{% endif %}
-                    <li class="page-item"><a class="page-link tabular-nums"
-                            href="{{ url_for('shop.product_list', page=pagination.total_pages, q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), has_video=hv, price_range=filters.price_range, sort=filters.sort) }}">{{
-                            pagination.total_pages }}</a></li>
-                    {% endif %}
-                    <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
-                        <a class="page-link"
-                            href="{{ url_for('shop.product_list', page=pagination.page + 1, q=filters.q, category=filters.category, brand=filters.brand, mount=filters.mount, origin=filters.get('origin', ''), has_video=hv, price_range=filters.price_range, sort=filters.sort) }}">Sau</a>
-                    </li>
-            </ul>
-        </nav>
-        {% endif %}
+        {{ render_pagination(
+            pagination,
+            'shop.product_list',
+            params={
+                'q': filters.q,
+                'category': filters.category,
+                'brand': filters.brand,
+                'mount': filters.mount,
+                'condition': filters.get('condition', ''),
+                'origin': filters.get('origin', ''),
+                'has_video': hv,
+                'price_range': filters.price_range,
+                'sort': filters.sort
+            },
+            aria_label='Phân trang danh sách sản phẩm'
+        ) }}
         {% else %}
         <div class="sc-card p-4 p-md-5 text-center">
             <i class="bi bi-search fs-1 text-muted mb-2 d-block"></i>
