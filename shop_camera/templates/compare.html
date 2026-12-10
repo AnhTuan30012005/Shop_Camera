@@ -19,9 +19,10 @@
                 <th>Thông số</th>
                 {% for p in products %}
                 <th>
-                    {% if p.image_filename %}
+                    {% set cmp_img = product_img_url(p.image_filename, p.get('category_slug') or p.get('product_type')) %}
+                    {% if cmp_img %}
                     <div class="mb-2 text-center bg-white rounded border p-2" style="height: 100px; display:flex; align-items:center; justify-content:center;">
-                        <img src="{{ product_img_url(p.image_filename) }}" alt="{{ p.name }}" style="max-height: 84px; max-width: 100%; object-fit: contain;">
+                        <img src="{{ cmp_img }}" alt="{{ p.name }}" style="max-height: 84px; max-width: 100%; object-fit: contain;">
                     </div>
                     {% endif %}
                     <a href="{{ url_for('shop.product_detail', product_id=p.id) }}" class="fw-bold text-decoration-none text-dark d-block mb-1">{{ p.name }}</a>

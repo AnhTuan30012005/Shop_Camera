@@ -75,6 +75,14 @@
                         {% if item.get('variant_label_snapshot') %}
                         <small class="text-muted">Phiên bản: {{ item.variant_label_snapshot }}</small>
                         {% endif %}
+                        {% if order.status == 'Hoàn tất' and not order.get('pii_masked') and item.get('product_id') %}
+                        <div class="mt-1">
+                            <a href="{{ url_for('shop.product_detail', product_id=item.product_id) }}#reviews"
+                               class="btn btn-outline-dark btn-sm py-0 px-2" style="font-size: 0.72rem;">
+                                <i class="bi bi-star-fill text-warning me-1"></i>Đánh giá sản phẩm
+                            </a>
+                        </div>
+                        {% endif %}
                     </td>
                     <td><code>{{ item.serial_snapshot or 'Đang cấp phát Serial' }}</code></td>
                     <td class="text-end tabular-nums">{{ item.unit_price | vnd }}</td>

@@ -231,14 +231,21 @@ CREATE INDEX IF NOT EXISTS idx_warranties_lookup
 CREATE TABLE IF NOT EXISTS product_reviews (
     id SERIAL PRIMARY KEY,
     product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL,
+    customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL,
     reviewer_name VARCHAR(100) NOT NULL,
     rating INTEGER NOT NULL CHECK (rating BETWEEN 1 AND 5),
     comment TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+ALTER TABLE product_reviews ADD COLUMN IF NOT EXISTS order_id INTEGER REFERENCES orders(id) ON DELETE SET NULL;
+ALTER TABLE product_reviews ADD COLUMN IF NOT EXISTS customer_id INTEGER REFERENCES customers(id) ON DELETE SET NULL;
+
 CREATE INDEX IF NOT EXISTS idx_product_reviews_product
     ON product_reviews (product_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_product_reviews_order_product
+    ON product_reviews (order_id, product_id);
 
 CREATE TABLE IF NOT EXISTS warranty_service_tickets (
     id SERIAL PRIMARY KEY,

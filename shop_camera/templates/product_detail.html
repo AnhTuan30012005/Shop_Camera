@@ -25,8 +25,9 @@
         <!-- Left Gallery & Key Policies -->
         <div class="col-lg-5">
             <div class="border rounded-3 bg-light p-3 p-md-4 text-center d-flex align-items-center justify-content-center detail-photo-stage">
-                {% if product.image_filename %}
-                <img id="main-product-photo" src="{{ product_img_url(product.image_filename) }}"
+                {% set detail_img = product_img_url(product.image_filename, product.get('category_slug') or product.get('product_type')) %}
+                {% if detail_img %}
+                <img id="main-product-photo" src="{{ detail_img }}"
                      alt="{{ product.name }}" class="img-fluid">
                 {% else %}
                 <div class="text-secondary py-5">
@@ -324,7 +325,12 @@
                     {% for r in reviews %}
                     <div class="p-3 border rounded-3 bg-light">
                         <div class="d-flex justify-content-between align-items-center mb-1">
-                            <strong>{{ r.reviewer_name }}</strong>
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <strong>{{ r.reviewer_name }}</strong>
+                                {% if r.get('order_id') %}
+                                <span class="sc-badge sc-badge-green"><i class="bi bi-patch-check-fill me-1"></i>Đã mua hàng</span>
+                                {% endif %}
+                            </div>
                             <span class="text-warning small fw-bold">
                                 {% for _ in range(r.rating) %}<i class="bi bi-star-fill"></i>{% endfor %}
                             </span>
@@ -334,13 +340,17 @@
                     {% endfor %}
                 </div>
                 {% else %}
-                <p class="small text-muted mb-0">Chưa có đánh giá nào. Hãy chia sẻ trải nghiệm thực tế của bạn.</p>
+                <p class="small text-muted mb-0">Chưa có đánh giá nào. Hãy là người đầu tiên chia sẻ trải nghiệm sau khi nhận máy.</p>
                 {% endif %}
             </div>
-            <div class="col-lg-5">
-                {% if review_form is defined and review_form %}
+            <div class="col-lg-5" id="reviews">
+                {% set elig = review_eligibility if review_eligibility is defined else {'allowed': False, 'already_reviewed': False} %}
+                {% if elig.get('allowed') and review_form is defined and review_form %}
                 <div class="border rounded-3 p-3">
-                    <h3 class="h6 fw-bold mb-2">Gửi đánh giá sản phẩm</h3>
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                        <h3 class="h6 fw-bold mb-0">Gửi đánh giá sản phẩm</h3>
+                        <span class="sc-badge sc-badge-green">Đơn {{ elig.order_code }}</span>
+                    </div>
                     <form method="POST" action="{{ url_for('shop.submit_review', product_id=product.id) }}" class="d-grid gap-2">
                         {{ review_form.hidden_tag() }}
                         <div>
@@ -357,6 +367,53 @@
                         </div>
                         <button type="submit" class="btn btn-retail btn-sm">Gửi đánh giá</button>
                     </form>
+                </div>
+                {% elif elig.get('already_reviewed') %}
+                <div class="border rounded-3 p-3 bg-light">
+                    <div class="fw-bold small text-success mb-1"><i class="bi bi-check-circle-fill me-1"></i>Đã ghi nhận đánh giá</div>
+                    <p class="small text-muted mb-0">{{ elig.get('reason') }}</p>
+                </div>
+                {% else %}
+                <div class="border rounded-3 p-3 bg-light">
+                    <div class="fw-bold small mb-1"><i class="bi bi-shield-check text-danger me-1"></i>Đánh giá dành riêng cho khách đã mua hàng</div>
+                    <p class="small text-muted mb-2">
+                        Chỉ khách hàng có đơn hàng chứa sản phẩm này ở trạng thái <strong>Hoàn tất</strong> mới được gửi đánh giá (chống spam đánh giá ảo).
+                    </p>
+                    {% if not session.get('customer_user') %}
+                    <a href="{{ url_for('shop.account_login', next=url_for('shop.product_detail', product_id=product.id) ~ '#reviews') }}"
+                       class="btn btn-outline-dark btn-sm w-100 mb-2">
+                        <i class="bi bi-person-check me-1"></i>Đăng nhập tài khoản đã mua
+                    </a>
+                    {% endif %}
+                    {% if review_form is defined and review_form %}
+                    <details class="mt-2">
+                        <summary class="small fw-semibold cursor-pointer text-primary">Hoặc xác thực bằng Mã đơn + SĐT nhận hàng</summary>
+                        <form method="POST" action="{{ url_for('shop.submit_review', product_id=product.id) }}" class="d-grid gap-2 mt-2">
+                            {{ review_form.hidden_tag() }}
+                            <div>
+                                <label class="form-label small fw-semibold mb-1">{{ review_form.order_code.label.text }} *</label>
+                                {{ review_form.order_code(class="form-control form-control-sm", placeholder="VD: SC-20260401-1234", required=True) }}
+                            </div>
+                            <div>
+                                <label class="form-label small fw-semibold mb-1">{{ review_form.verify_phone.label.text }} *</label>
+                                {{ review_form.verify_phone(class="form-control form-control-sm", placeholder="Số điện thoại lúc đặt hàng", required=True) }}
+                            </div>
+                            <div>
+                                <label class="form-label small fw-semibold mb-1">{{ review_form.reviewer_name.label.text }}</label>
+                                {{ review_form.reviewer_name(class="form-control form-control-sm", required=True) }}
+                            </div>
+                            <div>
+                                <label class="form-label small fw-semibold mb-1">{{ review_form.rating.label.text }}</label>
+                                {{ review_form.rating(class="form-select form-select-sm") }}
+                            </div>
+                            <div>
+                                <label class="form-label small fw-semibold mb-1">{{ review_form.comment.label.text }}</label>
+                                {{ review_form.comment(class="form-control form-control-sm", rows=2, required=True) }}
+                            </div>
+                            <button type="submit" class="btn btn-retail btn-sm">Xác thực &amp; Gửi đánh giá</button>
+                        </form>
+                    </details>
+                    {% endif %}
                 </div>
                 {% endif %}
             </div>
@@ -375,9 +432,10 @@
         {% for c in compatible %}
         <div class="col">
             <a href="{{ url_for('shop.product_detail', product_id=c.id) }}" class="sc-card p-2 p-md-3 d-flex flex-column text-decoration-none text-dark h-100">
-                {% if c.get('image_filename') %}
+                {% set comp_img = product_img_url(c.get('image_filename'), c.get('category_slug') or c.get('product_type')) %}
+                {% if comp_img %}
                 <div class="mb-2 bg-light rounded p-2 text-center compatible-photo-stage" style="height: 110px; display:flex; align-items:center; justify-content:center;">
-                    <img src="{{ product_img_url(c.image_filename) }}" alt="{{ c.name }}" loading="lazy" style="max-height:92px; max-width:100%; object-fit:contain; mix-blend-mode: multiply;">
+                    <img src="{{ comp_img }}" alt="{{ c.name }}" loading="lazy" style="max-height:92px; max-width:100%; object-fit:contain; mix-blend-mode: multiply;">
                 </div>
                 {% endif %}
                 <div class="small text-muted mb-1">{{ c.brand_name }} · Ngàm {{ c.mount_type }}</div>
@@ -421,6 +479,11 @@
             }
         });
     });
+
+    if (window.location.hash === "#reviews") {
+        const revTab = document.getElementById("tab-reviews-btn");
+        if (revTab) activateTab(revTab);
+    }
 
     const mainPhoto = document.getElementById("main-product-photo");
     const thumbBtns = Array.from(document.querySelectorAll(".gallery-thumb-btn"));

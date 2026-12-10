@@ -51,18 +51,45 @@ def create_app(config_class: type[Config] = Config, skip_db_init: bool = False) 
         except (AttributeError, ValueError, TypeError):
             return str(value)
 
+    _CATEGORY_IMAGE_MAP = {
+        "may-anh": "img/categories/may-anh.jpg",
+        "body": "img/categories/may-anh.jpg",
+        "combo": "img/categories/may-anh.jpg",
+        "ong-kinh": "img/categories/ong-kinh.jpg",
+        "lens": "img/categories/ong-kinh.jpg",
+        "flycam": "img/categories/flycam.jpg",
+        "drone": "img/categories/flycam.jpg",
+        "action-cam": "img/categories/action-cam.jpg",
+        "action_cam": "img/categories/action-cam.jpg",
+        "gimbal": "img/categories/gimbal.jpg",
+        "den-flash-led": "img/categories/den-flash-led.jpg",
+        "micro": "img/categories/micro.jpg",
+        "skin-3m": "img/categories/skin-3m.jpg",
+        "skin": "img/categories/skin-3m.jpg",
+        "tu-chong-am": "img/categories/tu-chong-am.jpg",
+        "the-nho-pin": "img/categories/the-nho-pin.jpg",
+        "chan-may-balo": "img/categories/chan-may-balo.jpg",
+        "phu-kien": "img/categories/phu-kien.jpg",
+        "accessory": "img/categories/phu-kien.jpg",
+    }
+
     @app.template_filter("product_img_url")
     @app.template_global("product_img_url")
-    def product_img_url(filename: str | None) -> str:
-        if not filename:
-            return ""
-        clean = str(filename).strip()
-        if clean.startswith(("http://", "https://")):
-            return clean
-        clean = clean.lstrip("/")
-        if clean.startswith("img/"):
-            return url_for("static", filename=clean)
-        return url_for("static", filename=f"uploads/{clean}")
+    def product_img_url(filename: str | None, fallback_key: str | None = None) -> str:
+        clean = str(filename).strip() if filename else ""
+        if clean:
+            if clean.startswith(("http://", "https://")):
+                return clean
+            clean = clean.lstrip("/")
+            if clean.startswith("img/"):
+                return url_for("static", filename=clean)
+            return url_for("static", filename=f"uploads/{clean}")
+        if fallback_key:
+            key = str(fallback_key).strip().lower()
+            mapped = _CATEGORY_IMAGE_MAP.get(key)
+            if mapped:
+                return url_for("static", filename=mapped)
+        return ""
 
     _yt_rx = re.compile(
         r"(?:youtube\.com/(?:embed/|watch\?v=|shorts/)|youtu\.be/)([A-Za-z0-9_-]{6,15})",

@@ -1293,3 +1293,138 @@ def test_buy_now_pii_masking_and_payment_switch_routes(client, monkeypatch):
     api_auth = client.get("/api/v1/orders/CAM-2026-MASK", headers={"X-API-Key": "test-api-key"}).get_json()
     assert api_auth["order"]["phone"] == "0912345678"
     assert "149 Phan Bội Châu" in api_auth["order"]["shipping_address"]
+
+
+def test_feedback_upgrades_card_cta_category_images_marquee_and_review_gate(client, monkeypatch):
+    _patch_catalog(monkeypatch)
+    sample_lens = {
+        **SAMPLE_PRODUCT,
+        "id": 2,
+        "name": "Gimbal Chống Rung Pro",
+        "category_slug": "gimbal",
+        "product_type": "gimbal",
+        "image_filename": "",
+    }
+    monkeypatch.setattr(
+        shop_routes,
+        "search_products",
+        lambda **kw: {
+            "items": [SAMPLE_PRODUCT, sample_lens],
+            "total": 2,
+            "page": 1,
+            "per_page": 12,
+            "total_pages": 1,
+            "has_prev": False,
+            "has_next": False,
+        },
+    )
+    monkeypatch.setattr(
+        shop_routes,
+        "get_recent_reviews",
+        lambda limit=12: [
+            {
+                "id": 1,
+                "product_id": 1,
+                "reviewer_name": "Hoàng Gia Huy",
+                "rating": 5,
+                "comment": "Máy chuẩn chính hãng",
+                "product_name": "Sony Alpha A7 IV Body",
+                "image_filename": "",
+                "category_slug": "may-anh",
+                "product_type": "body",
+                "price": 52900000,
+                "is_contact_only": False,
+                "brand_name": "Sony",
+            },
+            {
+                "id": 2,
+                "product_id": 2,
+                "reviewer_name": "Trần Khánh",
+                "rating": 5,
+                "comment": "Chống rung rất mượt",
+                "product_name": "Gimbal Chống Rung Pro",
+                "image_filename": "",
+                "category_slug": "gimbal",
+                "product_type": "gimbal",
+                "price": 9900000,
+                "is_contact_only": False,
+                "brand_name": "DJI",
+            },
+        ],
+    )
+
+    res = client.get("/products")
+    html = res.get_data(as_text=True)
+    assert res.status_code == 200
+    assert "Mua ngay" in html
+    assert 'name="intent" value="buy_now"' in html
+    assert 'name="intent" value="cart"' in html
+    assert "/static/img/categories/gimbal.jpg" in html
+    assert "review-marquee-track" in html
+    assert "5.0★ Chuẩn kiểm định" in html
+
+    # Verified product_img_url fallback across categories without changing explicit filename logic
+    with client.application.test_request_context():
+        img = client.application.jinja_env.filters["product_img_url"]
+        assert img("", "action-cam") == "/static/img/categories/action-cam.jpg"
+        assert img("", "tu-chong-am") == "/static/img/categories/tu-chong-am.jpg"
+        assert img("") == ""
+
+    # Verified purchase gate on product reviews
+    monkeypatch.setattr(
+        shop_routes,
+        "get_product_detail",
+        lambda pid: {
+            "product": sample_lens,
+            "units": [],
+            "variants": [],
+            "images": [],
+            "reviews": [],
+            "compatible": [],
+        },
+    )
+    saved_calls = []
+    monkeypatch.setattr(shop_routes, "add_product_review", lambda **kw: saved_calls.append(kw) or 88)
+
+    # 1. Unverified guest post -> blocked
+    monkeypatch.setattr(
+        shop_routes,
+        "check_review_eligibility",
+        lambda pid, **kw: {
+            "allowed": False,
+            "already_reviewed": False,
+            "reason": "Chỉ khách hàng đã mua sản phẩm và có đơn hàng 'Hoàn tất' mới được gửi đánh giá.",
+        },
+    )
+    res_blocked = client.post(
+        "/products/2/reviews",
+        data={"reviewer_name": "Spammer", "rating": "5", "comment": "Spam"},
+        follow_redirects=True,
+    )
+    assert res_blocked.status_code == 200
+    assert saved_calls == []
+    assert "Hoàn tất" in res_blocked.get_data(as_text=True)
+
+    # 2. Verified buyer with completed order -> allowed and records order_id
+    monkeypatch.setattr(
+        shop_routes,
+        "check_review_eligibility",
+        lambda pid, **kw: {
+            "allowed": True,
+            "already_reviewed": False,
+            "order_id": 77,
+            "order_code": "SC-20261210-777",
+            "customer_id": 15,
+            "customer_name": "Nguyễn Tuấn",
+            "reason": "",
+        },
+    )
+    res_ok = client.post(
+        "/products/2/reviews",
+        data={"reviewer_name": "Nguyễn Tuấn", "rating": "5", "comment": "Giao nhanh, chuẩn hãng"},
+        follow_redirects=True,
+    )
+    assert res_ok.status_code == 200
+    assert len(saved_calls) == 1
+    assert saved_calls[0]["order_id"] == 77
+    assert saved_calls[0]["customer_id"] == 15

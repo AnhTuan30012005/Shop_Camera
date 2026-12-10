@@ -257,7 +257,7 @@ def get_product_detail(product_id: int) -> dict[str, Any] | None:
 
     reviews = fetch_all(
         """
-        SELECT id, reviewer_name, rating, comment, created_at
+        SELECT id, reviewer_name, rating, comment, order_id, created_at
         FROM product_reviews
         WHERE product_id = %s
         ORDER BY created_at DESC, id DESC
@@ -277,33 +277,148 @@ def get_product_detail(product_id: int) -> dict[str, Any] | None:
     }
 
 
-def get_recent_reviews(limit: int = 4) -> list[dict[str, Any]]:
-    """Lấy danh sách đánh giá khách hàng mới nhất kèm thông tin sản phẩm để hiển thị trên trang chủ."""
+def get_recent_reviews(limit: int = 12) -> list[dict[str, Any]]:
+    """Lấy danh sách đánh giá 5 sao mới nhất kèm thông tin sản phẩm để chạy dải đánh giá trang chủ."""
     return fetch_all(
         """
         SELECT pr.id, pr.product_id, pr.reviewer_name, pr.rating, pr.comment, pr.created_at,
-               p.name AS product_name, p.image_filename, p.price, p.is_contact_only,
-               b.name AS brand_name
+               pr.order_id, p.name AS product_name, p.image_filename, p.price, p.is_contact_only,
+               p.product_type, b.name AS brand_name, c.slug AS category_slug
         FROM product_reviews pr
         JOIN products p ON p.id = pr.product_id AND p.is_active = TRUE
         JOIN brands b ON b.id = p.brand_id
-        ORDER BY pr.rating DESC, pr.created_at DESC, pr.id DESC
+        JOIN categories c ON c.id = p.category_id
+        WHERE pr.rating = 5
+        ORDER BY pr.created_at DESC, pr.id DESC
         LIMIT %s
         """,
         (max(1, int(limit)),),
     )
 
 
-def add_product_review(product_id: int, reviewer_name: str, rating: int, comment: str) -> int:
-    """Lưu đánh giá sản phẩm (1–5 sao)."""
+def check_review_eligibility(
+    product_id: int,
+    *,
+    customer_id: int | None = None,
+    customer_phone: str = "",
+    trusted_codes: list[str] | None = None,
+    order_code: str = "",
+    verify_phone: str = "",
+) -> dict[str, Any]:
+    """
+    Kiểm tra điều kiện gửi đánh giá: khách bắt buộc phải có đơn hàng chứa sản phẩm ở trạng thái 'Hoàn tất'.
+    Ngăn trùng lặp: mỗi đơn hàng 'Hoàn tất' chỉ được đánh giá 1 lần cho mỗi sản phẩm trong đơn.
+    """
+    clean_code = order_code.strip().upper()
+    clean_vphone = re.sub(r"[^0-9]", "", verify_phone.strip())
+    clean_cphone = re.sub(r"[^0-9]", "", customer_phone.strip())
+    codes = [str(c).strip().upper() for c in (trusted_codes or []) if str(c).strip()]
+
+    candidates: list[dict[str, Any]] = []
+    base_sql = """
+        SELECT o.id, o.order_code, o.customer_id, o.customer_name, o.phone,
+               pr.id AS existing_review_id
+        FROM orders o
+        JOIN order_items oi ON oi.order_id = o.id
+        LEFT JOIN product_reviews pr
+               ON pr.order_id = o.id AND pr.product_id = oi.product_id
+        WHERE oi.product_id = %s
+          AND o.status = 'Hoàn tất'
+    """
+
+    if clean_code and clean_vphone:
+        candidates = fetch_all(
+            base_sql
+            + """
+              AND UPPER(o.order_code) = %s
+              AND regexp_replace(o.phone, '[^0-9]', '', 'g') = %s
+            ORDER BY (pr.id IS NULL) DESC, o.created_at DESC
+            """,
+            (product_id, clean_code, clean_vphone),
+        )
+        if not candidates:
+            return {
+                "allowed": False,
+                "already_reviewed": False,
+                "order_id": None,
+                "order_code": "",
+                "customer_id": customer_id,
+                "customer_name": "",
+                "reason": "Không tìm thấy đơn hàng 'Hoàn tất' nào khớp mã đơn và SĐT cho sản phẩm này.",
+            }
+    elif customer_id is not None or clean_cphone or codes:
+        owner_clauses: list[str] = []
+        params: list[Any] = [product_id]
+        if customer_id is not None:
+            owner_clauses.append("o.customer_id = %s")
+            params.append(int(customer_id))
+        if clean_cphone:
+            owner_clauses.append("regexp_replace(o.phone, '[^0-9]', '', 'g') = %s")
+            params.append(clean_cphone)
+        if codes:
+            owner_clauses.append("UPPER(o.order_code) = ANY(%s)")
+            params.append(codes)
+
+        candidates = fetch_all(
+            base_sql
+            + f" AND ({' OR '.join(owner_clauses)})"
+            + " ORDER BY (pr.id IS NULL) DESC, o.created_at DESC",
+            tuple(params),
+        )
+
+    if not candidates:
+        return {
+            "allowed": False,
+            "already_reviewed": False,
+            "order_id": None,
+            "order_code": "",
+            "customer_id": customer_id,
+            "customer_name": "",
+            "reason": "Chỉ khách hàng đã mua sản phẩm và có đơn hàng 'Hoàn tất' mới được gửi đánh giá.",
+        }
+
+    for row in candidates:
+        if row.get("existing_review_id") is None:
+            return {
+                "allowed": True,
+                "already_reviewed": False,
+                "order_id": int(row["id"]),
+                "order_code": row["order_code"],
+                "customer_id": row.get("customer_id") or customer_id,
+                "customer_name": row.get("customer_name") or "",
+                "reason": "",
+            }
+
+    first_row = candidates[0]
+    return {
+        "allowed": False,
+        "already_reviewed": True,
+        "order_id": int(first_row["id"]),
+        "order_code": first_row["order_code"],
+        "customer_id": first_row.get("customer_id") or customer_id,
+        "customer_name": first_row.get("customer_name") or "",
+        "reason": f"Bạn đã gửi đánh giá cho sản phẩm này từ đơn hàng {first_row['order_code']}.",
+    }
+
+
+def add_product_review(
+    product_id: int,
+    reviewer_name: str,
+    rating: int,
+    comment: str,
+    *,
+    order_id: int | None = None,
+    customer_id: int | None = None,
+) -> int:
+    """Lưu đánh giá sản phẩm (1–5 sao) gắn với đơn hàng hoàn tất."""
     safe_rating = max(1, min(5, int(rating)))
     row = execute_sql(
         """
-        INSERT INTO product_reviews (product_id, reviewer_name, rating, comment)
-        VALUES (%s, %s, %s, %s)
+        INSERT INTO product_reviews (product_id, order_id, customer_id, reviewer_name, rating, comment)
+        VALUES (%s, %s, %s, %s, %s, %s)
         RETURNING id
         """,
-        (product_id, reviewer_name.strip(), safe_rating, comment.strip()),
+        (product_id, order_id, customer_id, reviewer_name.strip(), safe_rating, comment.strip()),
     )
     return int(row["id"])
 
@@ -322,9 +437,10 @@ def get_compatible_products(product: dict[str, Any], limit: int = 4) -> list[dic
         return fetch_all(
             """
             SELECT p.id, p.name, p.price, p.condition, p.mount_type, p.stock, p.image_filename,
-                   p.product_type, p.is_contact_only, b.name AS brand_name
+                   p.product_type, p.is_contact_only, b.name AS brand_name, c.slug AS category_slug
             FROM products p
             JOIN brands b ON b.id = p.brand_id
+            JOIN categories c ON c.id = p.category_id
             WHERE p.is_active = TRUE AND p.id <> %s
               AND ((p.product_type = 'lens' AND p.mount_type = %s) OR p.mount_type = 'Universal')
             ORDER BY (p.product_type = 'lens') DESC, p.stock DESC
@@ -337,9 +453,10 @@ def get_compatible_products(product: dict[str, Any], limit: int = 4) -> list[dic
         return fetch_all(
             """
             SELECT p.id, p.name, p.price, p.condition, p.mount_type, p.stock, p.image_filename,
-                   p.product_type, p.is_contact_only, b.name AS brand_name
+                   p.product_type, p.is_contact_only, b.name AS brand_name, c.slug AS category_slug
             FROM products p
             JOIN brands b ON b.id = p.brand_id
+            JOIN categories c ON c.id = p.category_id
             WHERE p.is_active = TRUE AND p.id <> %s
               AND p.product_type IN ('body', 'combo') AND p.mount_type = %s
             ORDER BY p.stock DESC
@@ -365,7 +482,7 @@ def get_compare_products(product_ids: list[int]) -> dict[str, Any]:
 
     rows = fetch_all(
         """
-        SELECT p.*, b.name AS brand_name, c.name AS category_name
+        SELECT p.*, b.name AS brand_name, c.name AS category_name, c.slug AS category_slug
         FROM products p
         JOIN brands b ON b.id = p.brand_id
         JOIN categories c ON c.id = p.category_id

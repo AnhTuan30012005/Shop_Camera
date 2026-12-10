@@ -346,8 +346,9 @@ filters.price_range else 0) %}
                         </div>
                         {% endif %}
 
-                        {% if p.image_filename %}
-                        <img src="{{ product_img_url(p.image_filename) }}" alt="{{ p.name }}" loading="lazy"
+                        {% set card_img = product_img_url(p.image_filename, p.get('category_slug') or p.get('product_type')) %}
+                        {% if card_img %}
+                        <img src="{{ card_img }}" alt="{{ p.name }}" loading="lazy"
                             onerror="this.style.display='none';">
                         {% else %}
                         <div class="text-center text-secondary">
@@ -395,8 +396,17 @@ filters.price_range else 0) %}
                                 <form method="POST" action="{{ url_for('shop.add_to_cart', product_id=p.id) }}"
                                     class="flex-grow-1">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                                    <button type="submit" class="btn card-cta-outline card-cta-btn w-100">
-                                        <i class="bi bi-cart-plus me-1"></i>Thêm giỏ
+                                    <input type="hidden" name="intent" value="buy_now">
+                                    <button type="submit" class="btn btn-retail card-cta-btn w-100">
+                                        <i class="bi bi-lightning-charge-fill me-1"></i>Mua ngay
+                                    </button>
+                                </form>
+                                <form method="POST" action="{{ url_for('shop.add_to_cart', product_id=p.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="intent" value="cart">
+                                    <button type="submit" class="btn card-cta-outline card-compare-btn"
+                                        title="Thêm vào giỏ hàng" aria-label="Thêm {{ p.name }} vào giỏ hàng">
+                                        <i class="bi bi-cart-plus"></i>
                                     </button>
                                 </form>
                                 {% else %}
@@ -466,52 +476,95 @@ filters.price_range else 0) %}
         {% endif %}
 </div>
 
-<!-- Customer Review Band (Kept as requested) -->
+<!-- Customer Review Band (5★ Verified Showcase Auto-Scroll) -->
 {% if recent_reviews %}
 <section class="review-showcase-band mt-4 mt-md-5" aria-label="Đánh giá thực tế từ khách hàng">
     <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
         <div>
-            <h2 class="h5 fw-bold mb-1">Đánh giá thực tế từ khách hàng</h2>
-            <p class="small text-muted mb-0">Trải nghiệm kiểm định shutter count, test nét và dịch vụ hậu mãi trực tiếp.</p>
+            <div class="d-flex align-items-center gap-2 mb-1">
+                <h2 class="h5 fw-bold mb-0">Đánh giá thực tế từ khách hàng</h2>
+                <span class="sc-badge sc-badge-amber"><i class="bi bi-star-fill me-1"></i>5.0★ Chuẩn kiểm định</span>
+            </div>
+            <p class="small text-muted mb-0">Trải nghiệm thực tế kiểm định shutter count, test nét và hậu mãi (rê chuột để dừng lướt).</p>
         </div>
         <a href="{{ url_for('shop.product_list', has_video='1') }}" class="btn btn-sm btn-outline-dark rounded-pill px-3">
             <i class="bi bi-play-circle me-1 text-danger"></i>Xem thiết bị có Video
         </a>
     </div>
-    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-3">
-        {% for r in recent_reviews %}
-        <div class="col">
-            <article class="review-card-canon">
-                <div class="d-flex align-items-center gap-1 small mb-2" aria-label="Đánh giá {{ r.rating }} trên 5 sao">
-                    {% for star in range(1, 6) %}
-                    <i class="bi {% if star <= r.rating %}bi-star-fill text-warning{% else %}bi-star text-muted opacity-25{% endif %}"></i>
-                    {% endfor %}
-                    <span class="fw-bold ms-1 tabular-nums">{{ r.rating }}.0</span>
-                </div>
-
-                <p class="review-comment-text mb-3">“{{ r.comment }}”</p>
-
-                <div class="small fw-semibold text-dark mb-3">
-                    <i class="bi bi-patch-check-fill text-success me-1"></i>{{ r.reviewer_name }}
-                </div>
-
-                <a href="{{ url_for('shop.product_detail', product_id=r.product_id) }}" class="review-product-link">
-                    {% if r.image_filename %}
-                    <img src="{{ product_img_url(r.image_filename) }}" alt="{{ r.product_name }}" class="review-product-thumb" loading="lazy">
-                    {% else %}
-                    <div class="review-product-thumb d-flex align-items-center justify-content-center text-secondary">
-                        <i class="bi bi-camera"></i>
+    {% set use_marquee = recent_reviews|length > 1 %}
+    <div class="review-marquee-viewport">
+        <div class="review-marquee-track {% if not use_marquee %}is-static{% endif %}">
+            {% for r in recent_reviews %}
+            {% set rev_img = product_img_url(r.image_filename, r.get('category_slug') or r.get('product_type')) %}
+            <div class="review-marquee-item">
+                <article class="review-card-canon w-100">
+                    <div class="d-flex align-items-center gap-1 small mb-2" aria-label="Đánh giá {{ r.rating }} trên 5 sao">
+                        {% for star in range(1, 6) %}
+                        <i class="bi {% if star <= r.rating %}bi-star-fill text-warning{% else %}bi-star text-muted opacity-25{% endif %}"></i>
+                        {% endfor %}
+                        <span class="fw-bold ms-1 tabular-nums">{{ r.rating }}.0</span>
                     </div>
-                    {% endif %}
-                    <div class="min-w-0 flex-grow-1">
-                        <div class="text-muted" style="font-size: 0.72rem;">{{ r.brand_name }}</div>
-                        <div class="review-product-title small fw-bold text-truncate">{{ r.product_name }}</div>
+
+                    <p class="review-comment-text mb-3">“{{ r.comment }}”</p>
+
+                    <div class="small fw-semibold text-dark mb-3">
+                        <i class="bi bi-patch-check-fill text-success me-1"></i>{{ r.reviewer_name }}
                     </div>
-                    <i class="bi bi-arrow-right-short fs-5 text-muted flex-shrink-0"></i>
-                </a>
-            </article>
+
+                    <a href="{{ url_for('shop.product_detail', product_id=r.product_id) }}" class="review-product-link">
+                        {% if rev_img %}
+                        <img src="{{ rev_img }}" alt="{{ r.product_name }}" class="review-product-thumb" loading="lazy">
+                        {% else %}
+                        <div class="review-product-thumb d-flex align-items-center justify-content-center text-secondary">
+                            <i class="bi bi-camera"></i>
+                        </div>
+                        {% endif %}
+                        <div class="min-w-0 flex-grow-1">
+                            <div class="text-muted" style="font-size: 0.72rem;">{{ r.brand_name }}</div>
+                            <div class="review-product-title small fw-bold text-truncate">{{ r.product_name }}</div>
+                        </div>
+                        <i class="bi bi-arrow-right-short fs-5 text-muted flex-shrink-0"></i>
+                    </a>
+                </article>
+            </div>
+            {% endfor %}
+            {% if use_marquee %}
+            {% for r in recent_reviews %}
+            {% set rev_img = product_img_url(r.image_filename, r.get('category_slug') or r.get('product_type')) %}
+            <div class="review-marquee-item" aria-hidden="true">
+                <article class="review-card-canon w-100">
+                    <div class="d-flex align-items-center gap-1 small mb-2">
+                        {% for star in range(1, 6) %}
+                        <i class="bi {% if star <= r.rating %}bi-star-fill text-warning{% else %}bi-star text-muted opacity-25{% endif %}"></i>
+                        {% endfor %}
+                        <span class="fw-bold ms-1 tabular-nums">{{ r.rating }}.0</span>
+                    </div>
+
+                    <p class="review-comment-text mb-3">“{{ r.comment }}”</p>
+
+                    <div class="small fw-semibold text-dark mb-3">
+                        <i class="bi bi-patch-check-fill text-success me-1"></i>{{ r.reviewer_name }}
+                    </div>
+
+                    <a href="{{ url_for('shop.product_detail', product_id=r.product_id) }}" class="review-product-link" tabindex="-1">
+                        {% if rev_img %}
+                        <img src="{{ rev_img }}" alt="" class="review-product-thumb" loading="lazy">
+                        {% else %}
+                        <div class="review-product-thumb d-flex align-items-center justify-content-center text-secondary">
+                            <i class="bi bi-camera"></i>
+                        </div>
+                        {% endif %}
+                        <div class="min-w-0 flex-grow-1">
+                            <div class="text-muted" style="font-size: 0.72rem;">{{ r.brand_name }}</div>
+                            <div class="review-product-title small fw-bold text-truncate">{{ r.product_name }}</div>
+                        </div>
+                        <i class="bi bi-arrow-right-short fs-5 text-muted flex-shrink-0"></i>
+                    </a>
+                </article>
+            </div>
+            {% endfor %}
+            {% endif %}
         </div>
-        {% endfor %}
     </div>
 </section>
 {% endif %}

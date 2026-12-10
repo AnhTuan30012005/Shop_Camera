@@ -159,11 +159,19 @@ body {
  * Minimal Canon-Style White Header
  * ------------------------------------------------------------------------- */
 .retail-header {
-    position: relative;
+    position: sticky;
+    top: 0;
     z-index: 1030;
     background-color: var(--background);
     color: var(--foreground);
     border-bottom: 1px solid var(--border);
+    box-shadow: 0 2px 12px rgba(15, 23, 42, 0.06);
+}
+
+#reviews,
+#panel-reviews,
+.sc-tabs-shell {
+    scroll-margin-top: 96px;
 }
 
 .retail-brand {
@@ -1215,6 +1223,62 @@ body {
 @media (min-width: 768px) {
     .review-showcase-band {
         padding: 1.75rem 2rem;
+    }
+}
+
+.review-marquee-viewport {
+    overflow: hidden;
+    width: 100%;
+    position: relative;
+}
+
+.review-marquee-track {
+    display: flex;
+    align-items: stretch;
+    gap: 1rem;
+    width: max-content;
+    animation: scReviewMarquee 40s linear infinite;
+}
+
+.review-marquee-track.is-static {
+    animation: none;
+    width: 100%;
+    flex-wrap: wrap;
+}
+
+.review-marquee-viewport:hover .review-marquee-track,
+.review-marquee-viewport:focus-within .review-marquee-track {
+    animation-play-state: paused;
+}
+
+.review-marquee-item {
+    flex: 0 0 275px;
+    width: 275px;
+    display: flex;
+}
+
+@media (min-width: 768px) {
+    .review-marquee-item {
+        flex: 0 0 325px;
+        width: 325px;
+    }
+}
+
+@keyframes scReviewMarquee {
+    0% {
+        transform: translateX(0);
+    }
+    100% {
+        transform: translateX(-50%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .review-marquee-viewport {
+        overflow-x: auto;
+    }
+    .review-marquee-track {
+        animation: none !important;
     }
 }
 

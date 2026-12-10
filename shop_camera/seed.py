@@ -1092,12 +1092,16 @@ def _enrich_catalog_media_and_specs(cur) -> None:
             ),
         )
 
-    # Bổ sung đánh giá mẫu cho các máy nổi bật khác (nếu chưa có)
+    # Bổ sung đánh giá mẫu 5 sao cho nhiều loại sản phẩm nổi bật (idempotent)
     extra_reviews = [
         ("CN-R50V-NEW", "Lê Hoàng Phúc", 5, "Quay dọc TikTok không cần đảo khung, Canon Log 3 chỉnh màu rất sạch, Shop tặng kèm thẻ nhớ dùng ngay."),
         ("FJ-XT5-NEW", "Nguyễn Khánh Linh", 5, "Màu bạc ngoài đời đẹp hơn ảnh, cầm chụp Classic Neg cực thích, được nhân viên hướng dẫn setup nút bấm kỹ."),
         ("LW-55TS-MULTI", "Phạm Gia Bảo", 5, "Chọn bản ngàm Sony E chụp nội thất kiến trúc dựng thẳng tường cực chuẩn, vòng tilt-shift xoay chắc tay."),
         ("DJI-MINI5P-FMC", "Đặng Quốc Việt", 5, "Bay tối có LiDAR báo vật cản rất yên tâm, cảm biến 1 inch quay hoàng hôn giữ chi tiết vùng tối tốt."),
+        ("SN-2470GM2-NEW", "Võ Minh Nhật", 5, "Ống 24-70 GM II nhẹ hẳn đời đầu, nét căng ngay f/2.8 toàn dải tiêu cự, rất hợp quay wedding."),
+        ("CN-R6M2-NEW", "Trần Thúy Vy", 5, "Bắt nét mắt người và động vật cực nhạy, quay 4K60 không crop quá mượt cho job sự kiện."),
+        ("NK-Z6II-KIT", "Ngô Thanh Hải", 5, "Combo Z6 II kèm 24-70mm f/4 S chụp phong cảnh Huế chi tiết no màu, kiểm tra máy kỹ càng."),
+        ("FJ-35F14-USED", "Lý Thảo Nguyên", 5, "Lens cũ nhưng kính trong veo không mốc rễ, bokeh đặc trưng Fujifilm rất nịnh mắt."),
     ]
     for sku, author, rating, comment in extra_reviews:
         cur.execute("SELECT id FROM products WHERE sku = %s", (sku,))

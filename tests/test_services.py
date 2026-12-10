@@ -620,7 +620,68 @@ def test_assign_order_item_serial_and_rma_service(monkeypatch):
 
 def test_reviews_variants_and_gifts_helpers(monkeypatch):
     monkeypatch.setattr(catalog_svc, "execute_sql", lambda sql, params=(), returning=True: {"id": 44})
-    assert catalog_svc.add_product_review(1, "Tuấn", 5, "Máy đẹp, giao nhanh") == 44
+    assert catalog_svc.add_product_review(1, "Tuấn", 5, "Máy đẹp, giao nhanh", order_id=10, customer_id=5) == 44
+
+    # Test recent reviews query filters 5-star and includes category_slug
+    captured_sql = []
+
+    def fake_fetch_reviews(sql, params=()):
+        captured_sql.append(sql)
+        return []
+
+    monkeypatch.setattr(catalog_svc, "fetch_all", fake_fetch_reviews)
+    catalog_svc.get_recent_reviews(limit=12)
+    assert "WHERE pr.rating = 5" in captured_sql[0]
+    assert "c.slug AS category_slug" in captured_sql[0]
+
+    # Test check_review_eligibility gates: no buyer -> blocked
+    monkeypatch.setattr(catalog_svc, "fetch_all", lambda sql, params=(): [])
+    r_none = catalog_svc.check_review_eligibility(1)
+    assert r_none["allowed"] is False
+
+    # Wrong code + phone -> blocked
+    r_bad_code = catalog_svc.check_review_eligibility(1, order_code="SC-NOPE", verify_phone="0909000111")
+    assert r_bad_code["allowed"] is False
+    assert "Không tìm thấy" in r_bad_code["reason"]
+
+    # Completed order not yet reviewed -> allowed
+    monkeypatch.setattr(
+        catalog_svc,
+        "fetch_all",
+        lambda sql, params=(): [
+            {
+                "id": 91,
+                "order_code": "SC-OK-91",
+                "customer_id": 12,
+                "customer_name": "Lê Bảo",
+                "phone": "0912345678",
+                "existing_review_id": None,
+            }
+        ],
+    )
+    r_ok = catalog_svc.check_review_eligibility(1, customer_id=12, customer_phone="0912345678")
+    assert r_ok["allowed"] is True
+    assert r_ok["order_id"] == 91
+    assert r_ok["order_code"] == "SC-OK-91"
+
+    # Already reviewed completed order -> blocked with already_reviewed
+    monkeypatch.setattr(
+        catalog_svc,
+        "fetch_all",
+        lambda sql, params=(): [
+            {
+                "id": 91,
+                "order_code": "SC-OK-91",
+                "customer_id": 12,
+                "customer_name": "Lê Bảo",
+                "phone": "0912345678",
+                "existing_review_id": 500,
+            }
+        ],
+    )
+    r_dup = catalog_svc.check_review_eligibility(1, customer_id=12, customer_phone="0912345678")
+    assert r_dup["allowed"] is False
+    assert r_dup["already_reviewed"] is True
 
     assert admin_svc._parse_gifts('["Túi máy ảnh", "Thẻ SD 64GB"]') == ["Túi máy ảnh", "Thẻ SD 64GB"]
     assert admin_svc._parse_gifts("Thẻ SD 64GB\nKhăn lau") == [

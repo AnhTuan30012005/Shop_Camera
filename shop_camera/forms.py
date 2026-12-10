@@ -294,8 +294,16 @@ class ProductVariantForm(FlaskForm):
 
 
 class ProductReviewForm(FlaskForm):
-    """Biểu mẫu đánh giá sản phẩm từ khách hàng."""
+    """Biểu mẫu đánh giá sản phẩm từ khách hàng đã mua hàng thành công."""
 
+    order_code = StringField(
+        "Mã đơn hàng đã hoàn tất",
+        validators=[Optional(), Length(max=32)],
+    )
+    verify_phone = StringField(
+        "Số điện thoại đặt hàng",
+        validators=[Optional(), Length(max=15)],
+    )
     reviewer_name = StringField(
         "Tên của bạn *",
         validators=[DataRequired(message="Vui lòng nhập tên hiển thị."), Length(max=100)],

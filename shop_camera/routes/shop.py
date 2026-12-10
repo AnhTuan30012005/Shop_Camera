@@ -13,6 +13,7 @@ from shop_camera.forms import (
 from shop_camera.services.cart import get_cart_details, make_cart_key, parse_cart_key
 from shop_camera.services.catalog import (
     add_product_review,
+    check_review_eligibility,
     get_compare_products,
     get_product_detail,
     get_recent_reviews,
@@ -113,7 +114,7 @@ def product_list():
         categories=list_categories(),
         brands=list_brands(),
         mounts=list_mount_types(),
-        recent_reviews=get_recent_reviews(limit=4),
+        recent_reviews=get_recent_reviews(limit=12),
         filters={
             "q": q,
             "category": category_slug,
@@ -125,6 +126,24 @@ def product_list():
             "price_range": price_range,
             "sort": sort,
         },
+    )
+
+
+def _review_eligibility_for_request(
+    product_id: int,
+    *,
+    order_code: str = "",
+    verify_phone: str = "",
+) -> dict:
+    cust_user = session.get("customer_user") or {}
+    trusted_codes = list(session.get("recent_orders") or []) + list(session.get("verified_orders") or [])
+    return check_review_eligibility(
+        product_id,
+        customer_id=cust_user.get("id"),
+        customer_phone=cust_user.get("phone", ""),
+        trusted_codes=trusted_codes,
+        order_code=order_code,
+        verify_phone=verify_phone,
     )
 
 
@@ -147,6 +166,14 @@ def product_detail(product_id: int):
     active_stock = int(selected_variant["stock"] if selected_variant else detail["product"]["stock"])
     max_addable = max(0, active_stock - in_cart)
 
+    cust_user = session.get("customer_user") or {}
+    review_eligibility = _review_eligibility_for_request(product_id)
+    default_reviewer = (
+        review_eligibility.get("customer_name")
+        or cust_user.get("full_name", "")
+    )
+    review_form = ProductReviewForm(reviewer_name=default_reviewer)
+
     return render_template(
         "product_detail.html",
         product=detail["product"],
@@ -156,7 +183,8 @@ def product_detail(product_id: int):
         images=detail.get("images", []),
         reviews=detail.get("reviews", []),
         compatible=detail.get("compatible", []),
-        review_form=ProductReviewForm(),
+        review_form=review_form,
+        review_eligibility=review_eligibility,
         in_cart=in_cart,
         max_addable=max_addable,
     )
@@ -164,20 +192,43 @@ def product_detail(product_id: int):
 
 @shop_bp.route("/products/<int:product_id>/reviews", methods=["POST"])
 def submit_review(product_id: int):
-    """Gửi đánh giá 1–5 sao cho sản phẩm theo mô hình PRG."""
+    """Gửi đánh giá 1–5 sao: chỉ cho phép khách có đơn hàng 'Hoàn tất' chứa sản phẩm này."""
     detail = get_product_detail(product_id)
     if not detail:
         abort(404, description="Sản phẩm không tồn tại.")
 
     form = ProductReviewForm()
+    order_code = (form.order_code.data or request.form.get("order_code") or "").strip()
+    verify_phone = (form.verify_phone.data or request.form.get("verify_phone") or "").strip()
+
+    elig = _review_eligibility_for_request(
+        product_id,
+        order_code=order_code,
+        verify_phone=verify_phone,
+    )
+    if not elig.get("allowed"):
+        flash(
+            elig.get("reason")
+            or "Chỉ khách hàng đã mua hàng và hoàn tất đơn mới có thể gửi đánh giá.",
+            "warning",
+        )
+        return redirect(url_for("shop.product_detail", product_id=product_id) + "#reviews")
+
     if form.validate_on_submit():
         add_product_review(
             product_id=product_id,
-            reviewer_name=form.reviewer_name.data or "",
+            reviewer_name=form.reviewer_name.data or elig.get("customer_name") or "",
             rating=form.rating.data or 5,
             comment=form.comment.data or "",
+            order_id=elig.get("order_id"),
+            customer_id=elig.get("customer_id"),
         )
-        flash("Cảm ơn bạn đã gửi đánh giá thiết bị!", "success")
+        if elig.get("order_code"):
+            ver_list = list(session.get("verified_orders") or [])
+            if elig["order_code"] not in ver_list:
+                ver_list.append(elig["order_code"])
+                session["verified_orders"] = ver_list[-10:]
+        flash("Cảm ơn bạn đã gửi đánh giá từ đơn hàng đã hoàn tất!", "success")
     else:
         flash("Vui lòng nhập đầy đủ tên và nội dung đánh giá.", "warning")
     return redirect(url_for("shop.product_detail", product_id=product_id) + "#reviews")
