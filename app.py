@@ -14,15 +14,29 @@ def ensure_initialized() -> None:
     with app.app_context():
         tickets_tbl = fetch_one("SELECT to_regclass('public.warranty_service_tickets') AS tbl")
         if tickets_tbl and tickets_tbl.get("tbl"):
-            has_video_col = fetch_one(
+            schema_check = fetch_one(
                 """
-                SELECT 1 AS ok FROM information_schema.columns
-                WHERE table_schema = 'public' AND table_name = 'products' AND column_name = 'video_url'
+                SELECT COUNT(*) AS ok
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND (
+                      (table_name = 'products' AND column_name = 'video_url')
+                      OR (table_name = 'orders' AND column_name = 'payment_status')
+                      OR (table_name = 'product_reviews' AND column_name = 'order_id')
+                  )
                 """
             )
-            prod_cnt = fetch_one("SELECT COUNT(*) AS cnt FROM products") if has_video_col else None
-            if prod_cnt and int(prod_cnt.get("cnt", 0)) >= 900:
-                return
+            has_all_cols = schema_check and int(schema_check.get("ok", 0)) == 3
+            if has_all_cols:
+                prod_cnt = fetch_one("SELECT COUNT(*) AS cnt FROM products")
+                rev_cnt = fetch_one("SELECT COUNT(*) AS cnt FROM product_reviews")
+                if (
+                    prod_cnt
+                    and int(prod_cnt.get("cnt", 0)) >= 900
+                    and rev_cnt
+                    and int(rev_cnt.get("cnt", 0)) >= 10
+                ):
+                    return
         init_schema()
         seed_database()
 

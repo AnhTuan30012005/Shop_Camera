@@ -1196,3 +1196,39 @@ def test_pii_masking_and_switch_payment_method_guards(app, monkeypatch):
             phone="0912345678",
         )
         assert switched["payment_method"] == "cod"
+
+
+def test_app_ensure_initialized_runs_migration_when_review_order_id_missing(monkeypatch):
+    import sys
+
+    monkeypatch.setenv("AUTO_INIT_DB", "0")
+    if "app" in sys.modules:
+        app_mod = sys.modules["app"]
+    else:
+        import importlib
+
+        app_mod = importlib.import_module("app")
+
+    calls = {"init": 0, "seed": 0}
+    monkeypatch.setattr(app_mod, "init_schema", lambda: calls.__setitem__("init", calls["init"] + 1))
+    monkeypatch.setattr(app_mod, "seed_database", lambda: calls.__setitem__("seed", calls["seed"] + 1))
+
+    # Case 1: only 2/3 schema columns exist -> must migrate and seed
+    responses = [
+        {"tbl": "warranty_service_tickets"},
+        {"ok": 2},
+    ]
+    monkeypatch.setattr(app_mod, "fetch_one", lambda sql: responses.pop(0))
+    app_mod.ensure_initialized()
+    assert calls == {"init": 1, "seed": 1}
+
+    # Case 2: all 3 columns + >= 900 products + >= 10 reviews -> skip fast
+    responses_ok = [
+        {"tbl": "warranty_service_tickets"},
+        {"ok": 3},
+        {"cnt": 985},
+        {"cnt": 10},
+    ]
+    monkeypatch.setattr(app_mod, "fetch_one", lambda sql: responses_ok.pop(0))
+    app_mod.ensure_initialized()
+    assert calls == {"init": 1, "seed": 1}
