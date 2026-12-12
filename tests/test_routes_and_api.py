@@ -1386,6 +1386,19 @@ def test_feedback_upgrades_card_cta_category_images_marquee_and_review_gate(clie
     saved_calls = []
     monkeypatch.setattr(shop_routes, "add_product_review", lambda **kw: saved_calls.append(kw) or 88)
 
+    res_detail_theme = client.get("/products/2")
+    detail_html = res_detail_theme.get_data(as_text=True)
+    assert res_detail_theme.status_code == 200
+    assert "detail-price-panel" in detail_html
+    assert "sc-reading-surface" in detail_html
+    assert "background: #f8fafc" not in detail_html
+
+    res_css = client.get("/static/css/storefront.css")
+    css_text = res_css.get_data(as_text=True)
+    assert res_css.status_code == 200
+    assert "--foreground-dark: #e2e8f0;" in css_text
+    assert "--reading-surface-light: #f8fafc;" in css_text
+
     # 1. Unverified guest post -> blocked
     monkeypatch.setattr(
         shop_routes,

@@ -122,7 +122,7 @@
             </div>
 
             <!-- Retail Price Panel -->
-            <div class="p-3 rounded-3 mb-3" style="background: #f8fafc; border: 1px solid var(--border);">
+            <div class="detail-price-panel p-3 rounded-3 mb-3">
                 {% if product.get('is_contact_only') or display_price == 0 %}
                 <div class="retail-price fs-3">Liên hệ để nhận báo giá</div>
                 <div class="small text-muted">Sản phẩm đặt trước / phiên bản giới hạn · Hotline tư vấn 1900 6868</div>
@@ -283,18 +283,20 @@
     </div>
 
     <div id="panel-overview" class="sc-tabpanel" role="tabpanel" aria-labelledby="tab-overview-btn">
-        {% if highlights %}
-        <div class="mb-3">
-            <h2 class="h6 fw-bold mb-2">Điểm nhấn kỹ thuật</h2>
-            <ul class="mb-0 d-grid gap-1">
-                {% for hl in highlights %}
-                <li>{{ hl }}</li>
-                {% endfor %}
-            </ul>
-        </div>
-        {% endif %}
-        <div class="text-body">
-            {{ product.description or 'Sản phẩm được phân phối và kiểm định chất lượng bởi Shop_Camera, đầy đủ hóa đơn và phiếu bảo hành điện tử theo Serial.' }}
+        <div class="sc-reading-surface">
+            {% if highlights %}
+            <div class="mb-3">
+                <h2 class="h6 fw-bold mb-2">Điểm nhấn kỹ thuật</h2>
+                <ul class="mb-0 d-grid gap-1">
+                    {% for hl in highlights %}
+                    <li>{{ hl }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}
+            <div>
+                {{ product.description or 'Sản phẩm được phân phối và kiểm định chất lượng bởi Shop_Camera, đầy đủ hóa đơn và phiếu bảo hành điện tử theo Serial.' }}
+            </div>
         </div>
     </div>
 

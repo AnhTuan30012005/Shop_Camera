@@ -9,9 +9,11 @@
     --surface-gray-light: #f3f4f6;
     --surface-gray-dark: #131926;
     --foreground-light: #0f172a;
-    --foreground-dark: #f8fafc;
+    --foreground-dark: #e2e8f0;
     --card-light: #ffffff;
     --card-dark: #161d2b;
+    --reading-surface-light: #f8fafc;
+    --reading-surface-dark: #131926;
     --muted-light: #f3f4f6;
     --muted-dark: #1e293b;
     --muted-fg-light: #64748b;
@@ -31,10 +33,11 @@
     --red-soft-light: #fef2f2;
     --red-soft-dark: rgba(239, 68, 68, 0.16);
     --photo-stage-light: #f3f4f6;
-    --photo-stage-dark: #e6ebf2;
+    --photo-stage-dark: #d8e0eb;
 
     --background: var(--background-light);
     --surface-gray: var(--surface-gray-light);
+    --reading-surface: var(--reading-surface-light);
     --foreground: var(--foreground-light);
     --card: var(--card-light);
     --card-foreground: var(--foreground-light);
@@ -79,6 +82,7 @@
     :root {
         --background: light-dark(var(--background-light), var(--background-dark));
         --surface-gray: light-dark(var(--surface-gray-light), var(--surface-gray-dark));
+        --reading-surface: light-dark(var(--reading-surface-light), var(--reading-surface-dark));
         --foreground: light-dark(var(--foreground-light), var(--foreground-dark));
         --card: light-dark(var(--card-light), var(--card-dark));
         --card-foreground: light-dark(var(--foreground-light), var(--foreground-dark));
@@ -99,6 +103,7 @@
     :root:not([data-bs-theme="light"]) {
         --background: var(--background-dark);
         --surface-gray: var(--surface-gray-dark);
+        --reading-surface: var(--reading-surface-dark);
         --foreground: var(--foreground-dark);
         --card: var(--card-dark);
         --card-foreground: var(--foreground-dark);
@@ -118,6 +123,7 @@
 :root[data-bs-theme="dark"] {
     --background: var(--background-dark);
     --surface-gray: var(--surface-gray-dark);
+    --reading-surface: var(--reading-surface-dark);
     --foreground: var(--foreground-dark);
     --card: var(--card-dark);
     --card-foreground: var(--foreground-dark);
@@ -759,10 +765,11 @@ body {
     border-radius: 999px;
     background: var(--retail-red-soft);
     color: var(--retail-red);
-    border: 1px solid #fecaca;
+    border: 1px solid rgba(215, 0, 24, 0.25);
     font-size: 0.78rem;
     font-weight: 600;
     text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
 .filter-chip:hover {
@@ -1096,6 +1103,20 @@ body {
     color: var(--retail-red);
     border-bottom-color: var(--retail-red);
     font-weight: 700;
+}
+
+.detail-price-panel {
+    background-color: var(--reading-surface);
+    border: 1px solid var(--border);
+    color: var(--foreground);
+}
+
+.sc-reading-surface {
+    background-color: var(--reading-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 1rem 1.15rem;
+    color: var(--foreground);
 }
 
 .sc-tabpanel[hidden] {
@@ -1581,6 +1602,22 @@ body {
 
 [data-bs-theme="dark"] .gift-alert-header {
     background: rgba(127, 29, 29, 0.45);
+    color: #fecaca;
+}
+
+[data-bs-theme="dark"] .header-action-pill[aria-current="page"] {
+    color: #fca5a5;
+    border-color: rgba(239, 68, 68, 0.48);
+    background: rgba(239, 68, 68, 0.2);
+}
+
+[data-bs-theme="dark"] .filter-chip {
+    border-color: rgba(239, 68, 68, 0.38);
+    color: #fca5a5;
+}
+
+[data-bs-theme="dark"] .filter-chip:hover {
+    background: rgba(239, 68, 68, 0.28);
     color: #fecaca;
 }
 
